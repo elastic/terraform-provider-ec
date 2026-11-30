@@ -87,7 +87,14 @@ outlived their PRs and were reused for later updates.
 To hand a branch back to Renovate, tick the rebase checkbox in the PR body or
 the PR's checkbox under "PR Edited (Blocked)" on the Dependency Dashboard;
 Renovate then rebuilds the branch and discards the manual commits.
-Alternatively close the PR and delete the branch.
+
+Closing the PR is not a way to unblock it. Renovate takes a closed PR as a
+decision to ignore the update named in its title and does not open it again,
+even after the branch is deleted, until someone ticks the update's checkbox on
+the Dependency Dashboard. A title with a full version (`to v1.9.1`) stops
+matching at the next release; a major-only title (`to v7`) covers every later
+release of that major. A PR titled with a group name is the exception: Renovate
+opens it again on its next run.
 
 Commits pushed by `renovate-notice.yml` (NOTICE and serverless client
 regeneration) do not freeze a branch: their author is listed in
@@ -122,6 +129,7 @@ builds" setting cancels the run for the first. Under `behind-base-branch`:
   merges or is closed;
 - several green PRs land one at a time, each landing rebasing the rest.
 
-Close or fix a Renovate PR whose acceptance run keeps failing instead of
-leaving it open. A GitHub merge queue on `master` would remove the need for
+Fix or close a Renovate PR whose acceptance run keeps failing instead of
+leaving it open; a closed PR with a group title comes back on Renovate's next
+run. A GitHub merge queue on `master` would remove the need for
 these rebases; it is not enabled.
