@@ -13,6 +13,7 @@ They intentionally stay high-level and link to deeper, canonical docs elsewhere 
 - OpenSpec authoring (Purpose / SHALL / Scenarios): [`openspec-requirements.md`](./openspec-requirements.md)
 - OpenSpec change loop (explore / propose / apply / sync / archive): [`openspec-workflows.md`](./openspec-workflows.md)
 - SDLC label taxonomy (routing / factory / phase / gate / topic): [`label-taxonomy.md`](./label-taxonomy.md)
+- The "Copilot" repository ruleset and Renovate rebasing (what keeps Renovate PRs moving, and what it costs): [`copilot-ruleset.md`](./copilot-ruleset.md)
 - The `reproducer-factory` workflow (repro PRs and when their acceptance test runs): [`reproducer-factory.md`](./reproducer-factory.md)
 - Merge queue on `master` (what runs for a queue entry, how to switch it on): [`merge-queue.md`](./merge-queue.md)
 

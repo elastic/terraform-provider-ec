@@ -10,6 +10,7 @@
   ],
   "automerge": true,
   "automergeType": "pr",
+  "rebaseWhen": "behind-base-branch",
   "ignorePaths": [
     ".github/workflows/*.lock.yml"
   ],
@@ -39,7 +40,7 @@
       ]
     },
     {
-      "description": "Generators whose bump rewrites committed Go source under ec/internal/gen/serverless via renovate-notice.yml; keep a human in the loop instead of automerging",
+      "description": "Generators whose bump rewrites committed Go source under ec/internal/gen/serverless via renovate-notice.yml; keep a human in the loop instead of automerging. Not automerged, so only rebase on conflict: every rebase is a paid acceptance run",
       "groupName": "serverless client generators",
       "matchPackageNames": [
         "github.com/oapi-codegen/oapi-codegen/v2",
@@ -47,10 +48,12 @@
         "github.com/hashicorp/terraform-plugin-codegen-framework",
         "go.uber.org/mock"
       ],
-      "automerge": false
+      "automerge": false,
+      "rebaseWhen": "conflicted"
     }
   ],
   "major": {
-    "automerge": false
+    "automerge": false,
+    "rebaseWhen": "conflicted"
   }
 }
