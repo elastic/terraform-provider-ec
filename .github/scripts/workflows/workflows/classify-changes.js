@@ -25,7 +25,8 @@ module.exports = async function ({ github, context, core }) {
     core.info('Push event: unconditionally running workflows CI.');
     return;
   } else {
-    // workflow_dispatch or other events: conservative default
+    // workflow_dispatch, merge_group or other events: conservative default. A merge queue entry
+    // therefore always runs the workflow tests, whatever the pull request changed.
     core.setOutput('workflow_changes', 'true');
     core.info(`${context.eventName}: defaulting to workflow_changes=true.`);
     return;

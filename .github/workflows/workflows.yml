@@ -5,6 +5,8 @@ on:
     branches: [master]
   pull_request:
     types: [opened, synchronize, reopened]
+  # "Workflows Gate" is a required check on master; a merge queue waits for it on every queued commit.
+  merge_group:
   workflow_dispatch:
 
 permissions:
