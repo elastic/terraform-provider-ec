@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by .buildkite/acceptance.sh. Decides whether a build runs the whole acceptance suite, one
-# named test, nothing because the change is text only (docs_only_pr), or nothing because nobody
+# named test, nothing because the change is text only (docs_only_change), or nothing because nobody
 # asked for the run (reproducer_factory_build_refused). Kept apart from acceptance.sh so the
 # decisions can be tested without running anything paid: see
 # .github/scripts/workflows/lib/buildkite-acceptance-test-selection.test.mjs.
@@ -17,11 +17,22 @@
 #     GITHUB_PR_EVENT_TYPE says why: `issue_comment` for a comment (seen on build 3475),
 #     `pull_request` for an open or a push.
 #
+# A merge queue on master adds a third kind, once "Build merge queues" is on for the pipeline (see
+# catalog-info.yaml and dev-docs/high-level/merge-queue.md):
+#   - Buildkite builds each queue entry from GitHub's merge_group event. BUILDKITE_BRANCH is the
+#     temporary `gh-readonly-queue/<base>/pr-<N>-<sha>` branch, BUILDKITE_COMMIT the commit that
+#     would land on the base, and BUILDKITE_MERGE_QUEUE_BASE_BRANCH and
+#     BUILDKITE_MERGE_QUEUE_BASE_COMMIT describe what the entry was built on. It is not a pull
+#     request build. Such a build always runs the full suite, with one exception: docs_only_change.
+#     Nothing is narrowed and nothing is refused, because the branch is never a factory branch. A
+#     reproducer-factory pull request can only enter the queue once its required checks are green
+#     on its own head, and that takes a build a person asked for (reproducer_factory_build_refused).
+#
 # The narrowing rule applies only to pull requests into ACCEPTANCE_BASE_BRANCH. The pipeline does
 # not rebuild when a pull request's base is changed, so a narrowed green earned against another base
 # (one that already carries a fix, say) would stay on the commit after the pull request is pointed
-# at master. docs_only_pr deliberately keeps working for any base, so that a text-only backport does
-# not run the paid suite; it has the same retargeting gap, as it always had.
+# at master. docs_only_change deliberately keeps working for any base, so that a text-only backport
+# does not run the paid suite; it has the same retargeting gap, as it always had.
 #
 # Contract: acceptance_test_name prints a `go test -run` pattern, or prints nothing. Nothing means
 # "run the full suite". Every doubt resolves to nothing, because the Buildkite context is a required
@@ -117,19 +128,55 @@ single_merge_base() {
   [[ -n "$merge_bases" && "$merge_bases" != *$'\n'* ]]
 }
 
-# True when a pull request touches nothing but text that cannot change provider behaviour, in which
-# case acceptance.sh reports the required check green without running the paid suite. Every doubt
-# returns non-zero, which means "run the suite".
+# Prints the base branch of the merge queue entry this build is for, or nothing when the build is not
+# a merge queue build or does not look like one in every respect. Buildkite sets
+# BUILDKITE_MERGE_QUEUE_BASE_BRANCH only on builds it creates for a merge group; GitHub names the
+# base as a ref, so a leading refs/heads/ is dropped. The branch must be the temporary one GitHub
+# creates for that base: a mismatch means the variables do not describe what is checked out.
+merge_queue_base_branch() {
+  local base="${BUILDKITE_MERGE_QUEUE_BASE_BRANCH:-}"
+  base="${base#refs/heads/}"
+  [[ -n "$base" ]] || return 0
+  local branch="${BUILDKITE_BRANCH:-}"
+  branch="${branch#refs/heads/}"
+  [[ "$branch" == "gh-readonly-queue/${base}/"* ]] || return 0
+  printf '%s' "$base"
+}
+
+# True when the build is for a change that touches nothing but text that cannot change provider
+# behaviour, in which case acceptance.sh reports the required check green without running the paid
+# suite. Every doubt returns non-zero, which means "run the suite".
+#
+# Two kinds of build qualify: a pull request build, compared with the pull request's base, and a
+# merge queue build, compared with the queue's base branch as it is now. The second comparison
+# covers every entry ahead in the queue as well as this one, on purpose. A queue can be set up to
+# merge an entry whose own build failed when a later entry's build passes, and a skipped suite on
+# the later entry must not vouch for provider code in the earlier one. The price is that a text-only
+# entry queued behind a code change runs the suite. The base must also still be an ancestor of the
+# queue entry; a pull request is exempt from that, being normally behind its base.
 #
 # Rename detection is off. With it on, moving a provider file into docs/ is reported as the single
 # destination path, the deletion from the provider tree goes unseen, and the suite would be skipped
 # for a change that removes provider code. With --no-renames the move is listed as both paths.
-docs_only_pr() {
-  [[ "${BUILDKITE_PULL_REQUEST:-false}" == "false" ]] && return 1
-  local base="${BUILDKITE_PULL_REQUEST_BASE_BRANCH:-master}"
+docs_only_change() {
+  local base queue_build=false
+  base="$(merge_queue_base_branch)"
+  if [[ -n "$base" ]]; then
+    queue_build=true
+  else
+    # Not a merge queue build: only a pull request build can be skipped.
+    [[ -z "${BUILDKITE_MERGE_QUEUE_BASE_BRANCH:-}" ]] || return 1
+    [[ "${BUILDKITE_PULL_REQUEST:-false}" == "false" ]] && return 1
+    base="${BUILDKITE_PULL_REQUEST_BASE_BRANCH:-master}"
+  fi
   # Fail-safe: if we cannot see the base, run the suite rather than skip.
   fetch_base "$base" || return 1
   single_merge_base "$base" || return 1
+  # A queue entry is built on top of its base. If the base has since gained a commit the entry does
+  # not contain, the three-dot diff below would leave that commit out, so run the suite instead.
+  if [[ "$queue_build" == true ]]; then
+    git merge-base --is-ancestor "origin/${base}" HEAD || return 1
+  fi
   local files
   files=$(git diff --no-renames --name-only "origin/${base}...HEAD") || return 1
   [[ -n "$files" ]] || return 1

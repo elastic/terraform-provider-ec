@@ -23,9 +23,27 @@ spec:
       pipeline_file: ".buildkite/acceptance_pipeline.yml"
       cancel_intermediate_builds: true
       cancel_intermediate_builds_branch_filter: "!master"
+      # merge_group is what lets Buildkite build GitHub merge queue entries; the other three are
+      # the events the webhook already had.
+      webhook_events:
+        - deployment
+        - push
+        - pull_request
+        - merge_group
       provider_settings:
         build_pull_request_forks: false
         build_pull_requests: true
+        # Build each merge queue entry as a merge queue build: it carries the
+        # BUILDKITE_MERGE_QUEUE_* variables that the docs-only skip reads, replaces the ordinary
+        # branch build of the temporary gh-readonly-queue/* branch, and is cancelled when the entry
+        # leaves the queue. See dev-docs/high-level/merge-queue.md.
+        build_merge_group_checks_requested: true
+        cancel_when_merge_group_destroyed: true
+        # A merge queue moves master to the commit its queue build has just passed on, so the push
+        # to master would otherwise repeat the paid suite on the same commit. Without a queue a
+        # squash merge is a new commit and is still built. What else this setting suppresses is
+        # not verified; dev-docs/high-level/merge-queue.md lists the checks to make after merging.
+        skip_builds_for_existing_commits: true
       teams:
         control-plane-hosted-applications:
           access_level: MANAGE_BUILD_AND_READ

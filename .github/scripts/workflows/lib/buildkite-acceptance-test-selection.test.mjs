@@ -122,7 +122,7 @@ function select(work, env) {
   );
 }
 
-/** Runs docs_only_pr in `work` the way acceptance.sh does; true when it returns 0 (suite skipped). */
+/** Runs docs_only_change in `work` the way acceptance.sh does; true when it returns 0 (suite skipped). */
 function runDocsOnly(work, env = {}) {
   const buildkite = { BUILDKITE_PULL_REQUEST: '123', BUILDKITE_PULL_REQUEST_BASE_BRANCH: 'master', ...env };
   for (const key of Object.keys(buildkite)) {
@@ -131,7 +131,7 @@ function runDocsOnly(work, env = {}) {
   try {
     execFileSync(
       'bash',
-      ['-c', 'set -euo pipefail; source "$1"; if docs_only_pr; then exit 0; else exit 3; fi', 'bash', SCRIPT],
+      ['-c', 'set -euo pipefail; source "$1"; if docs_only_change; then exit 0; else exit 3; fi', 'bash', SCRIPT],
       {
         cwd: work,
         stdio: 'ignore',
@@ -146,7 +146,7 @@ function runDocsOnly(work, env = {}) {
     );
     return true;
   } catch (error) {
-    assert.equal(error.status, 3, `docs_only_pr did not return cleanly: ${error.message}`);
+    assert.equal(error.status, 3, `docs_only_change did not return cleanly: ${error.message}`);
     return false;
   }
 }
@@ -154,6 +154,18 @@ function runDocsOnly(work, env = {}) {
 function docsOnly({ commits, baseFiles, env = {} }) {
   return withRepo({ branch: 'some-pr', commits, baseFiles }, (work) => runDocsOnly(work, env));
 }
+
+/** The environment of a build Buildkite creates for a merge queue entry: not a pull request build. */
+const queueBuild = (pr, base = 'master', extra = {}) => ({
+  BUILDKITE_SOURCE: 'webhook',
+  BUILDKITE_PULL_REQUEST: 'false',
+  // Set and empty, as on a real merge queue build.
+  BUILDKITE_PULL_REQUEST_BASE_BRANCH: '',
+  BUILDKITE_BRANCH: `gh-readonly-queue/${base}/pr-${pr}-0123456789abcdef0123456789abcdef01234567`,
+  BUILDKITE_MERGE_QUEUE_BASE_BRANCH: base,
+  BUILDKITE_MERGE_QUEUE_BASE_COMMIT: '0123456789abcdef0123456789abcdef01234567',
+  ...extra,
+});
 
 const branchFor = (issue) => `${ISSUE_BRANCH_PREFIX}${issue}`;
 const fileFor = (issue) => `ec/acc/issue_${issue}_acc_test.go`;
@@ -427,6 +439,16 @@ describe('acceptance test selection', () => {
     ]) {
       assert.equal(refused(env), false, JSON.stringify(env));
     }
+  });
+
+  test('a merge queue build is never refused or narrowed, even for a repro pull request', () => {
+    // The queue builds a temporary branch, not the repro branch. A repro pull request gets into the
+    // queue only with green required checks on its own head, which takes a build a person asked for.
+    assert.equal(refused(queueBuild(42)), false);
+    assert.equal(
+      withRepo({ branch: branchFor(42), commits: [factoryCommit(42)] }, (work) => select(work, queueBuild(42))),
+      '',
+    );
   });
 
   // ── bringing the pull request up to date ────────────────────
@@ -948,6 +970,125 @@ describe('acceptance test selection', () => {
     assert.equal(docsOnly({ commits: [] }), false);
   });
 
+  // ── skipping the suite for text-only merge queue entries ────
+
+  const docsCommit = { files: { 'docs/a.md': 'a\n', '.changelog/1.txt': 'd\n' }, author: HUMAN };
+  const codeCommit = { files: { 'ec/x.go': 'package ec\n' }, author: HUMAN };
+
+  test('a text-only merge queue entry skips the suite', () => {
+    assert.equal(docsOnly({ commits: [docsCommit], env: queueBuild(7) }), true);
+    // GitHub names the base and the branch as refs; either spelling is the same build.
+    assert.equal(
+      docsOnly({
+        commits: [docsCommit],
+        env: queueBuild(7, 'master', {
+          BUILDKITE_MERGE_QUEUE_BASE_BRANCH: 'refs/heads/master',
+          BUILDKITE_BRANCH: 'refs/heads/gh-readonly-queue/master/pr-7-0123456789abcdef0123456789abcdef01234567',
+        }),
+      }),
+      true,
+    );
+  });
+
+  test('a merge queue entry with provider code runs the suite', () => {
+    assert.equal(docsOnly({ commits: [codeCommit], env: queueBuild(7) }), false);
+    assert.equal(docsOnly({ commits: [docsCommit, codeCommit], env: queueBuild(7) }), false);
+  });
+
+  test('a text-only entry queued behind a code change runs the suite until that change has landed', () => {
+    // The entry's commit sits on top of the entry ahead of it. Skipping here would let the text-only
+    // entry report green for provider code that is not on the base yet.
+    assert.equal(docsOnly({ commits: [codeCommit, docsCommit], env: queueBuild(8) }), false);
+    assert.equal(
+      withRepo({ branch: 'queue-entry', commits: [codeCommit, docsCommit] }, (work) => {
+        git(work, ['push', '--quiet', 'origin', 'HEAD~1:master']);
+        return runDocsOnly(work, queueBuild(8));
+      }),
+      true,
+    );
+  });
+
+  test('a merge queue entry whose base has moved on without it runs the suite', () => {
+    // The local origin/master is stale: the base has gained provider code since. The entry's own
+    // commit is text only, but it was built on the old base and does not contain that code, so a
+    // diff against the common ancestor would show text only. The base is fetched afresh and must
+    // be an ancestor of the entry for the suite to be skipped.
+    assert.deepEqual(
+      withRepo({ branch: 'queue-entry', commits: [docsCommit] }, (work) => {
+        const other = path.join(path.dirname(work), 'other');
+        git(path.dirname(work), ['clone', '--quiet', path.join(path.dirname(work), 'origin.git'), other]);
+        writeFileSync(path.join(other, 'docs-and-code.go'), 'package main\n');
+        git(other, ['add', '-A']);
+        git(other, ['commit', '--quiet', '-m', 'base moves']);
+        git(other, ['push', '--quiet', 'origin', 'master']);
+        const before = git(work, ['rev-parse', 'origin/master']).trim();
+        const skipped = runDocsOnly(work, queueBuild(9));
+        return { skipped, fetched: git(work, ['rev-parse', 'origin/master']).trim() !== before };
+      }),
+      { skipped: false, fetched: true },
+    );
+  });
+
+  test('a text-only pull request whose base has moved on still skips the suite', () => {
+    // The ancestor rule is for queue entries only: a pull request is normally behind its base.
+    assert.equal(
+      withRepo({ branch: 'some-pr', commits: [docsCommit] }, (work) => {
+        const other = path.join(path.dirname(work), 'other');
+        git(path.dirname(work), ['clone', '--quiet', path.join(path.dirname(work), 'origin.git'), other]);
+        writeFileSync(path.join(other, 'moved.go'), 'package main\n');
+        git(other, ['add', '-A']);
+        git(other, ['commit', '--quiet', '-m', 'base moves']);
+        git(other, ['push', '--quiet', 'origin', 'master']);
+        return runDocsOnly(work);
+      }),
+      true,
+    );
+  });
+
+  test('a merge queue entry that is already on the base runs the suite', () => {
+    assert.equal(
+      withRepo({ branch: 'queue-entry', commits: [docsCommit] }, (work) => {
+        git(work, ['push', '--quiet', 'origin', 'HEAD:master']);
+        return runDocsOnly(work, queueBuild(9));
+      }),
+      false,
+    );
+  });
+
+  test('a merge queue build whose variables disagree runs the suite', () => {
+    for (const env of [
+      // The branch is not the temporary queue branch.
+      queueBuild(7, 'master', { BUILDKITE_BRANCH: 'some-pr' }),
+      queueBuild(7, 'master', { BUILDKITE_BRANCH: undefined }),
+      // The branch is a queue branch for another base.
+      queueBuild(7, 'master', { BUILDKITE_BRANCH: 'gh-readonly-queue/release/pr-7-0123456789abcdef0123456789abcdef01234567' }),
+      queueBuild(7, 'master', { BUILDKITE_BRANCH: 'gh-readonly-queue/masterful/pr-7-0123456789abcdef0123456789abcdef01234567' }),
+      // Pull request variables that would allow a skip on their own do not rescue it.
+      queueBuild(7, 'master', { BUILDKITE_BRANCH: 'some-pr', BUILDKITE_PULL_REQUEST: '123', BUILDKITE_PULL_REQUEST_BASE_BRANCH: 'master' }),
+      // The base cannot be fetched.
+      queueBuild(7, 'no-such-branch'),
+    ]) {
+      assert.equal(docsOnly({ commits: [docsCommit], env }), false, JSON.stringify(env));
+    }
+  });
+
+  test('a queue branch without the merge queue variables is an ordinary branch build and runs the suite', () => {
+    // What the pipeline sees if "Build merge queues" is off and the push to the temporary branch
+    // is built instead.
+    const env = queueBuild(7, 'master', { BUILDKITE_MERGE_QUEUE_BASE_BRANCH: undefined, BUILDKITE_MERGE_QUEUE_BASE_COMMIT: undefined });
+    assert.equal(docsOnly({ commits: [docsCommit], env }), false);
+  });
+
+  test('a text-only merge queue entry for another base still skips the suite', () => {
+    assert.equal(
+      withRepo({ branch: 'queue-entry', commits: [docsCommit] }, (work) => {
+        git(work, ['push', '--quiet', 'origin', 'master:release']);
+        return runDocsOnly(work, queueBuild(7, 'release'));
+      }),
+      true,
+    );
+  });
+
   // ── wiring ──────────────────────────────────────────────────
 
   test('acceptance.sh refuses an unrequested repro build before anything from the branch is compiled', () => {
@@ -956,7 +1097,7 @@ describe('acceptance test selection', () => {
     const refuse = acceptance.indexOf('if reproducer_factory_build_refused; then');
     assert.ok(source !== -1 && refuse > source);
     // Nothing that compiles or runs Go, and no other rule, comes before it.
-    for (const later of ['if docs_only_pr; then', 'make vendor', 'go run', 'make testacc']) {
+    for (const later of ['if docs_only_change; then', 'make vendor', 'go run', 'make testacc']) {
       const at = acceptance.indexOf(later);
       assert.ok(at > refuse, `${later} comes before the refusal`);
     }
@@ -1012,9 +1153,9 @@ describe('acceptance test selection', () => {
 
   test('acceptance.sh takes the skip rule from the script, before anything paid runs', () => {
     const acceptance = readFileSync(ACCEPTANCE, 'utf8');
-    assert.doesNotMatch(acceptance, /docs_only_pr\(\)/, 'acceptance.sh defines its own docs_only_pr again');
+    assert.doesNotMatch(acceptance, /docs_only_change\(\)/, 'acceptance.sh defines its own docs_only_change again');
     const source = acceptance.indexOf('acceptance-test-selection.sh"');
-    const skip = acceptance.indexOf('if docs_only_pr; then');
+    const skip = acceptance.indexOf('if docs_only_change; then');
     const run = acceptance.indexOf('make testacc');
     assert.ok(source !== -1 && skip !== -1 && run !== -1);
     assert.ok(source < skip && skip < run);
