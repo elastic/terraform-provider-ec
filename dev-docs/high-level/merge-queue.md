@@ -78,8 +78,9 @@ commit, and block every merge.
      it builds always has a build already, the one from the push.
 2. In the branch protection for `master`, enable "Require merge queue" with:
    - merge method **Squash**;
-   - build concurrency **1**, so that only one paid suite runs against the Elastic Cloud account
-     at a time;
+   - build concurrency **1**, so that the queue runs at most one paid suite at a time. The setting
+     limits queue builds only: pull request and scheduled acceptance builds can still run alongside
+     a queue build;
    - minimum group size 1;
    - "Only merge non-failing pull requests" on (a ruleset calls the same option "Require all queue
      entries to pass required checks");
