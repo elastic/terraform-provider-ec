@@ -1008,11 +1008,12 @@ describe('acceptance test selection', () => {
     );
   });
 
-  test('a merge queue build compares with the base as it is now, not as it was last fetched', () => {
+  test('a merge queue entry whose base has moved on without it runs the suite', () => {
     // The local origin/master is stale: the base has gained provider code since. The entry's own
-    // commit is text only, but it was built on the old base, so the diff must be taken against a
-    // freshly fetched base. With a stale one the two would look identical apart from the text.
-    assert.equal(
+    // commit is text only, but it was built on the old base and does not contain that code, so a
+    // diff against the common ancestor would show text only. The base is fetched afresh and must
+    // be an ancestor of the entry for the suite to be skipped.
+    assert.deepEqual(
       withRepo({ branch: 'queue-entry', commits: [docsCommit] }, (work) => {
         const other = path.join(path.dirname(work), 'other');
         git(path.dirname(work), ['clone', '--quiet', path.join(path.dirname(work), 'origin.git'), other]);
@@ -1021,8 +1022,24 @@ describe('acceptance test selection', () => {
         git(other, ['commit', '--quiet', '-m', 'base moves']);
         git(other, ['push', '--quiet', 'origin', 'master']);
         const before = git(work, ['rev-parse', 'origin/master']).trim();
-        runDocsOnly(work, queueBuild(9));
-        return git(work, ['rev-parse', 'origin/master']).trim() !== before;
+        const skipped = runDocsOnly(work, queueBuild(9));
+        return { skipped, fetched: git(work, ['rev-parse', 'origin/master']).trim() !== before };
+      }),
+      { skipped: false, fetched: true },
+    );
+  });
+
+  test('a text-only pull request whose base has moved on still skips the suite', () => {
+    // The ancestor rule is for queue entries only: a pull request is normally behind its base.
+    assert.equal(
+      withRepo({ branch: 'some-pr', commits: [docsCommit] }, (work) => {
+        const other = path.join(path.dirname(work), 'other');
+        git(path.dirname(work), ['clone', '--quiet', path.join(path.dirname(work), 'origin.git'), other]);
+        writeFileSync(path.join(other, 'moved.go'), 'package main\n');
+        git(other, ['add', '-A']);
+        git(other, ['commit', '--quiet', '-m', 'base moves']);
+        git(other, ['push', '--quiet', 'origin', 'master']);
+        return runDocsOnly(work);
       }),
       true,
     );

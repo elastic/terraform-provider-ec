@@ -152,15 +152,18 @@ merge_queue_base_branch() {
 # covers every entry ahead in the queue as well as this one, on purpose. A queue can be set up to
 # merge an entry whose own build failed when a later entry's build passes, and a skipped suite on
 # the later entry must not vouch for provider code in the earlier one. The price is that a text-only
-# entry queued behind a code change runs the suite.
+# entry queued behind a code change runs the suite. The base must also still be an ancestor of the
+# queue entry; a pull request is exempt from that, being normally behind its base.
 #
 # Rename detection is off. With it on, moving a provider file into docs/ is reported as the single
 # destination path, the deletion from the provider tree goes unseen, and the suite would be skipped
 # for a change that removes provider code. With --no-renames the move is listed as both paths.
 docs_only_change() {
-  local base
+  local base queue_build=false
   base="$(merge_queue_base_branch)"
-  if [[ -z "$base" ]]; then
+  if [[ -n "$base" ]]; then
+    queue_build=true
+  else
     # Not a merge queue build: only a pull request build can be skipped.
     [[ -z "${BUILDKITE_MERGE_QUEUE_BASE_BRANCH:-}" ]] || return 1
     [[ "${BUILDKITE_PULL_REQUEST:-false}" == "false" ]] && return 1
@@ -169,6 +172,11 @@ docs_only_change() {
   # Fail-safe: if we cannot see the base, run the suite rather than skip.
   fetch_base "$base" || return 1
   single_merge_base "$base" || return 1
+  # A queue entry is built on top of its base. If the base has since gained a commit the entry does
+  # not contain, the three-dot diff below would leave that commit out, so run the suite instead.
+  if [[ "$queue_build" == true ]]; then
+    git merge-base --is-ancestor "origin/${base}" HEAD || return 1
+  fi
   local files
   files=$(git diff --no-renames --name-only "origin/${base}...HEAD") || return 1
   [[ -n "$files" ]] || return 1

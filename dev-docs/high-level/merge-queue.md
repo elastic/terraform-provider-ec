@@ -30,8 +30,9 @@ for every required check on its head commit:
 The acceptance build of a queue entry runs the **full suite**, with one exception: when everything
 between `master` and the entry is text only (`docs/`, `dev-docs/`, `openspec/`, `.changelog/`), the
 build reports green without running anything paid. The comparison is against `master`, not against
-the entry ahead in the queue, so a text-only entry queued behind a code change runs the suite. The
-rule is `docs_only_change` in
+the entry ahead in the queue, so a text-only entry queued behind a code change runs the suite. An
+entry whose base has gained a commit it does not contain runs the suite too. The rule is
+`docs_only_change` in
 [`.buildkite/acceptance-test-selection.sh`](../../.buildkite/acceptance-test-selection.sh).
 
 A queue build is never narrowed to one test and never refused. A
