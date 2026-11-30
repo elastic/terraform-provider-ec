@@ -1,6 +1,15 @@
 name: Go
 
-on: [push, pull_request]
+on:
+  push:
+    # A merge queue entry is tested through merge_group below. GitHub also pushes it to a temporary
+    # gh-readonly-queue/* branch, which would run this workflow a second time for the same commit.
+    # tags is spelled out because a push filter with only branches-ignore stops tag pushes too.
+    branches-ignore: ['gh-readonly-queue/**']
+    tags: ['**']
+  pull_request:
+  # "Unit" is a required check on master; a merge queue waits for it on every queued commit.
+  merge_group:
 
 jobs:
   # Unit test run

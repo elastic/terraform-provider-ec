@@ -115,6 +115,9 @@ Acceptance runs are wired through Buildkite, not run inline by contributors:
 
 The Buildkite result is a required check; merge is blocked until it is green.
 
+The repository is also prepared for a merge queue on `master`, which is not switched on yet; a
+queue entry gets its own acceptance build. See [`merge-queue.md`](./merge-queue.md).
+
 ## Sweepers
 
 A passing acceptance test destroys the resources it created (Terraform's `CheckDestroy`). The
