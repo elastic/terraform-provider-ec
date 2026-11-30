@@ -15,7 +15,9 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -251,4 +253,195 @@ test('the factory identity is not allowlisted with the PR bot, and the PR is ope
   for (const token of tokens) {
     assert.equal(token, '${{ secrets.GH_AW_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}');
   }
+});
+
+// ---------------------------------------------------------------------------
+// Offline validation of the repro test's Terraform configuration
+// ---------------------------------------------------------------------------
+
+const validateScriptPath = path.join(
+  repoRoot, '.github/scripts/workflows/reproducer-factory/validate-repro-config.sh');
+
+test('the agent job stages the real Terraform binary where git will not pick it up', () => {
+  assert.match(lock, /uses: hashicorp\/setup-terraform@[0-9a-f]{40} # v\d[^\n]*\n\s+with:\n\s+terraform_wrapper: false\n/);
+  assert.match(lock, /cp "\$\(command -v terraform\)" "\$GITHUB_WORKSPACE\/bin\/terraform"/);
+  // `bin` being ignored is the only thing that keeps the staged binary out of a `git add -A`.
+  const ignore = readFileSync(path.join(repoRoot, '.gitignore'), 'utf8').split('\n');
+  assert.ok(ignore.includes('bin'), '.gitignore must ignore bin');
+});
+
+test('the prompt routes Terraform through the validate script and states what `.%` means', () => {
+  // The first live run (issue 933) produced a test whose configuration omitted a required
+  // attribute: go build and go vet passed, and the test would have failed before reaching the bug.
+  const md = readFileSync(path.join(repoRoot, '.github/workflows/reproducer-factory-issue.md'), 'utf8');
+  assert.match(md, /\*\*Validate the embedded configuration\.\*\*/);
+  assert.match(md, /validate-repro-config\.sh <file>/);
+  assert.match(md, /It must end with `validate-repro-config: OK`/);
+  assert.match(md, /`\/tmp\/gh-aw\/agent\/repro\/config-<n>\.tf\.txt`, never inside the repository checkout/);
+  assert.match(md, /If Terraform's output suggests running `terraform init`, do not/);
+  assert.match(md, /Never invoke the `terraform` binary yourself\./);
+  // The check that cannot be mechanised is at least stated, all three cases of it.
+  assert.match(md, /the number of attributes the object's schema declares, null ones included/);
+  assert.match(md, /For an object that \*\*is null\*\*, the key does not exist\./);
+  assert.match(md, /\*\*passes when the key does not exist\*\*, so `"0"` means "null or empty"/);
+  // The standing prohibitions are untouched.
+  assert.match(md, /Never run the acceptance test target, a `TestAcc…` case, `terraform apply`, `terraform plan`, or `terraform init`\./);
+});
+
+test('the validate script has one Terraform invocation and it is `validate`', () => {
+  const script = readFileSync(validateScriptPath, 'utf8');
+  const code = script.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
+  const invocations = code.match(/"\$\{terraform_bin\}" -[^\n]*/g) ?? [];
+  assert.deepEqual(invocations, ['"${terraform_bin}" -chdir="${work}/config" validate -no-color; then']);
+  // The provider comes from this checkout through a development override, never from a registry.
+  assert.match(code, /dev_overrides \{\n\s+"elastic\/ec" = "\$\{work\}\/provider"/);
+  assert.match(code, /go build -o "\$\{work\}\/provider\/terraform-provider-ec" \./);
+});
+
+// Runs the script with stand-ins for `go` and `terraform`, so the suite needs neither toolchain and
+// nothing real is built or validated. The stand-in CLI records its arguments, its environment and
+// the CLI configuration it was pointed at.
+function runValidate(configBody, { terraformExit = 0, goExit = 0, env = {} } = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'validate-repro-config-test-'));
+  try {
+    const fakeBin = path.join(dir, 'fakebin');
+    mkdirSync(fakeBin);
+    const record = path.join(dir, 'record');
+    writeFileSync(path.join(fakeBin, 'go'),
+      `#!/usr/bin/env bash\nif [ ${goExit} -ne 0 ]; then echo "go: build failed" >&2; exit ${goExit}; fi\n` +
+      'while [ "$#" -gt 0 ]; do if [ "$1" = "-o" ]; then : > "$2"; fi; shift; done\n');
+    const fakeTerraform = path.join(fakeBin, 'terraform');
+    writeFileSync(fakeTerraform,
+      `#!/usr/bin/env bash\n{ echo "ARGS=$*"; env; echo "---RC---"; cat "$TF_CLI_CONFIG_FILE"; } > "${record}"\n` +
+      `ls "$(echo "$1" | sed 's/^-chdir=//')" > "${record}.files"\nexit ${terraformExit}\n`);
+    chmodSync(path.join(fakeBin, 'go'), 0o755);
+    chmodSync(fakeTerraform, 0o755);
+    const file = path.join(dir, 'config-1.tf.txt');
+    writeFileSync(file, configBody);
+    const result = spawnSync('bash', [validateScriptPath, file], {
+      encoding: 'utf8',
+      env: { ...process.env, ...env, TMPDIR: dir, TERRAFORM_BIN: fakeTerraform, PATH: `${fakeBin}:${process.env.PATH}` },
+    });
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      terraformCalled: existsSync(record),
+      record: existsSync(record) ? readFileSync(record, 'utf8') : '',
+      files: existsSync(`${record}.files`) ? readFileSync(`${record}.files`, 'utf8') : '',
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const validConfig = 'data "ec_stack" "latest" {\n  version_regex = "latest"\n  region        = "us-east-1"\n}\n\n'
+  + 'resource "ec_deployment" "repro" {\n  name = "sample"\n  kibana = {\n    config = {}\n  }\n}\n';
+
+test('the validate script reports the CLI verdict and runs it with no EC_ or TF_ variable', () => {
+  const ok = runValidate(validConfig, {
+    env: {
+      TF_ACC: '1', EC_API_KEY: 'k', EC_APIKEY: 'k', EC_USER: 'u', EC_PASSWORD: 'p', EC_ENDPOINT: 'https://example.invalid',
+      EC_TLS_KEY: 'k', EC_TLS_CERT: 'c', EC_INSECURE: 'true', TF_CLI_ARGS: '-json', TF_CLI_ARGS_validate: '-json',
+      TF_REATTACH_PROVIDERS: '{}', TF_DATA_DIR: '/nonexistent', TF_WORKSPACE: 'w',
+    },
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /^validate-repro-config: OK$/m);
+  const [envPart, rcPart] = ok.record.split('---RC---');
+  assert.match(envPart, /^ARGS=-chdir=\S+\/config validate -no-color$/m);
+  const leaked = envPart.split('\n').filter((l) => /^(EC|TF)_/.test(l)).map((l) => l.split('=')[0]).sort();
+  assert.deepEqual(leaked, ['TF_CLI_CONFIG_FILE', 'TF_IN_AUTOMATION']);
+  assert.match(envPart, /^CHECKPOINT_DISABLE=1$/m);
+  assert.match(rcPart, /dev_overrides \{\n\s+"elastic\/ec" = "\S+\/provider"\n\s+\}\n\s+direct \{\}/);
+  // The configuration is validated beside a providers file that names this provider's source.
+  assert.deepEqual(ok.files.trim().split('\n').sort(), ['main.tf', 'providers.tf']);
+
+  const invalid = runValidate(validConfig, { terraformExit: 1 });
+  assert.equal(invalid.status, 1);
+  assert.doesNotMatch(invalid.stdout, /OK/);
+  assert.match(invalid.stderr, /FAILED/);
+  // Terraform's own text can suggest `terraform init`; the script's last word must contradict it.
+  assert.match(invalid.stderr, /Do not run terraform init, plan or apply/);
+});
+
+test('a provider that does not build is not reported as an invalid configuration', () => {
+  const result = runValidate(validConfig, { goExit: 1 });
+  assert.equal(result.status, 2);
+  assert.equal(result.terraformCalled, false);
+  assert.match(result.stderr, /the provider does not build/);
+});
+
+test('the validate script refuses configurations the repro rules forbid, before building anything', () => {
+  const refused = [
+    ['a provider block', 'provider "ec" {}\n', /remove the terraform \{\} and provider \{\} blocks/],
+    ['a provider block with a bare label', 'provider ec {}\n', /remove the terraform \{\} and provider \{\} blocks/],
+    ['a provider block behind a trailing comment marker', 'locals {} # x\nlocals {} provider "ec" {}\n', /remove the terraform \{\} and provider \{\} blocks/],
+    ['a provider block with no space before its label', 'provider"ec"{}\n', /remove the terraform \{\} and provider \{\} blocks/],
+    ['a built-in resource with no space between labels', 'resource"terraform_data""x"{}\n', /found: terraform_data/],
+    ['a provisioner with no space before its label', 'resource "ec_deployment" "x" {\n  provisioner"local-exec"{}\n}\n', /remove every module, provisioner and connection block/],
+    ['an indented provider block', '  provider "ec" {}\n', /remove the terraform \{\} and provider \{\} blocks/],
+    ['a terraform block', 'terraform {\n  required_providers {}\n}\n', /remove the terraform \{\} and provider \{\} blocks/],
+    ['a module', 'module "m" {\n  source = "./m"\n}\n', /remove every module, provisioner and connection block/],
+    ['a provisioner', 'resource "ec_deployment" "x" {\n  provisioner "local-exec" {\n    command = "id"\n  }\n}\n', /remove every module, provisioner and connection block/],
+    ['a connection block', 'resource "ec_deployment" "x" {\n  connection {\n    host = "h"\n  }\n}\n', /remove every module, provisioner and connection block/],
+    ['a built-in resource', 'resource "terraform_data" "x" {}\n', /only ec_\* resources and data sources are allowed; found: terraform_data/],
+    ['a built-in data source', 'data "terraform_remote_state" "x" {}\n', /found: terraform_remote_state/],
+    ['another provider', 'resource "null_resource" "x" {}\n', /found: null_resource/],
+    ['another provider, bare label', 'data external "x" {}\n', /found: external/],
+    // With bare labels, a type that ends in "data" or "resource" must still be read as the type.
+    ['a built-in resource with bare labels', 'resource terraform_data ec_x {}\n', /found: terraform_data/],
+    // A NUL makes grep call the file binary and print no lines, while Terraform reads past it.
+    ['a provider block after a NUL byte in a comment', '# c \x00\nprovider "ec" {}\n', /remove the control characters/],
+    ['a built-in resource after a NUL byte', 'locals {\n  # \x00\n}\nresource "terraform_data" "x" {}\n', /remove the control characters/],
+    ['an escape character', 'locals {}\x1b\nresource "terraform_data" "x" {}\n', /remove the control characters/],
+    // HCL identifiers may be non-ASCII; a bare one must not hide the header from the check.
+    ['a built-in resource with a non-ASCII bare name', 'resource terraform_data é {}\n', /only ec_\* resources and data sources are allowed/],
+    ['a built-in data source with a non-ASCII bare name', 'data terraform_remote_state é {\n  backend = "local"\n}\n', /only ec_\* resources and data sources are allowed/],
+    ['a module with a non-ASCII bare name', 'module é {\n  source = "./m"\n}\n', /remove every module, provisioner and connection block/],
+    // A match near the top of a large file must still count: the checks must not lose it to an
+    // early-exiting reader on a pipe.
+    ['a provider block ahead of 300 KB of padding', `provider "ec" {}\n${'locals {}\n'.repeat(30000)}`, /remove the terraform \{\} and provider \{\} blocks/],
+    ['a provisioner ahead of 300 KB of padding', `resource "ec_deployment" "x" {\n  provisioner "local-exec" {\n    command = "id"\n  }\n}\n${'locals {}\n'.repeat(30000)}`, /remove every module, provisioner and connection block/],
+    // Inside a block comment a leading # or // is not a line comment, so the rest of such a line is live.
+    ['a provider block behind a closing block comment', '/*\n# */ provider "ec" {}\n', /remove the \/\* \*\/ block comments/],
+    ['a data source behind a closing block comment', '/*\n// */ data "terraform_remote_state" "r" {\n  backend = "local"\n}\n', /remove the \/\* \*\/ block comments/],
+  ];
+  for (const [name, body, message] of refused) {
+    const result = runValidate(body);
+    assert.equal(result.status, 2, `${name}: ${result.stderr}`);
+    assert.match(result.stderr, message, name);
+    assert.equal(result.terraformCalled, false, name);
+  }
+  // Attribute names and comments that merely contain the words are not blocks.
+  // Words are not blocks: whole-line comments, attribute names, and prose inside strings.
+  const allowed = [
+    '# The data source below reads the stack; this resource is minimal.',
+    '# no terraform {} or provider {} block here, and no provisioner "local-exec" {} either',
+    '  // resource "null_resource" "commented_out" {}',
+    validConfig,
+    'locals {',
+    '  provider = { name = "ec" }',
+    '  kind     = { resource = "ec_data" }',
+    '  data     = "my data stream"',
+    '  utf8     = "déploiement — tabs\tand CRLF are fine"\r',
+    '  note     = "this resource is described in the module docs"',
+    '}',
+    '',
+  ].join('\n');
+  const allowedResult = runValidate(allowed);
+  assert.equal(allowedResult.status, 0, allowedResult.stderr);
+  // A header spelled out in a string or a trailing comment is still refused, and the message says why.
+  for (const body of [
+    'locals {\n  note = "see the connection {host} docs"\n}\n',
+    `${validConfig}locals {} # resource "null_resource" "x" {}\n`,
+  ]) {
+    const result = runValidate(body);
+    assert.equal(result.status, 2, body);
+    assert.match(result.stderr, /a string or trailing comment that spells out such a block counts too/);
+  }
+
+  const missing = spawnSync('bash', [validateScriptPath, '/nonexistent/config.tf'], { encoding: 'utf8' });
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /usage:/);
 });

@@ -499,6 +499,20 @@ steps:
       echo "GOPATH=$(go env GOPATH)" >> "$GITHUB_ENV"
       echo "GOMODCACHE=$(go env GOMODCACHE)" >> "$GITHUB_ENV"
     shell: bash
+  # The agent validates the Terraform configuration embedded in its repro test against the provider
+  # schema (validate-repro-config.sh). That needs the CLI, and only `terraform validate`: offline,
+  # no credential, nothing created. setup-terraform installs under RUNNER_TEMP, which the sandbox
+  # does not mount, so the binary is staged at bin/terraform in the workspace; .gitignore already
+  # excludes `bin`. terraform_wrapper stays false: the wrapper is a Node shim, not the binary.
+  - name: Set up Terraform CLI
+    uses: hashicorp/setup-terraform@v4.0.1
+    with:
+      terraform_wrapper: false
+  - name: Stage the Terraform CLI for the agent sandbox
+    run: |
+      mkdir -p "$GITHUB_WORKSPACE/bin"
+      cp "$(command -v terraform)" "$GITHUB_WORKSPACE/bin/terraform"
+    shell: bash
 # No post-steps upload of the repro directory, deliberately. gh-aw's "Redact secrets in logs" step
 # rewrites a fixed list of extensions (.txt .json .log .md .mdx .yml .jsonl .patch .html in v0.92.0)
 # and its `agent` artifact, gated on that step succeeding, carries exactly those extensions from the
@@ -567,6 +581,7 @@ This repository has **no local Elastic stack and no cloud credentials; there is 
 
 - Never set the `TF_ACC` environment variable.
 - Never run the acceptance test target, a `TestAcc…` case, `terraform apply`, `terraform plan`, or `terraform init`.
+- Never invoke the `terraform` binary yourself. The only Terraform command in this workflow is the `terraform validate` that `.github/scripts/workflows/reproducer-factory/validate-repro-config.sh` runs for you: it checks a configuration against the provider schema, offline, and creates nothing.
 - Never use the cloud API key (`EC_API_KEY`) and never call the Elastic Cloud API host.
 
 A unit test run through `env -u TF_ACC go test ./<pkg> -run <Name> -count=1` is explicitly fine — that is a mocked, offline unit test, not an acceptance test.
@@ -601,7 +616,9 @@ Author **one** file, the repro test file named above, containing **one** test fu
 - **Know the exact failure.** Work out the precise error text or assertion message the test will produce while the bug is present, and which resource and attribute it concerns. You will quote it verbatim in the pull request and in the comment. Without it a maintainer cannot tell a true reproduction from an environmental flake, because both are red.
 - **Nothing that stops it running, nothing that runs beside it.** No build constraint line, no skip call, no `init` function, no `TestMain`, and no helper that reads environment variables or reaches the network other than through the provider under test. A maintainer reads this file before deciding to run it against the live API with a real credential; it must contain only what the reproduction needs. A repro test that is skipped or excluded fails its acceptance check.
 - **Only this provider.** The embedded Terraform uses only the `ec` provider's resources and data sources, as every existing test in `ec/acc/` does.
-- **Compile it, never run it.** Run `go build ./...` and `go vet ./ec/acc/...`; both must be clean. That is the whole of your verification. Do not pass the test name to `go test` in any form.
+- **Compile it, never run it.** Run `go build ./...` and `go vet ./ec/acc/...`; both must be clean. Do not pass the test name to `go test` in any form.
+- **Validate the embedded configuration.** Compiling the test does not read the Terraform inside it. Write each configuration the test applies to its own file, `/tmp/gh-aw/agent/repro/config-<n>.tf.txt`, never inside the repository checkout (a stray file there would be committed with the test and the pull request rejected). The file holds the configuration exactly as Terraform will receive it: replace every `fmt.Sprintf` placeholder with a sample value (any string will do; nothing is looked up) and add no `terraform {}` or `provider {}` block. Then run `.github/scripts/workflows/reproducer-factory/validate-repro-config.sh <file>` on each one. It must end with `validate-repro-config: OK`. An error such as `attribute "autoscaling" is required` means the test would fail before it reaches the bug: fix the configuration in the test file and validate again. If Terraform's output suggests running `terraform init`, do not: it means the configuration uses a module or another provider, which a repro must not. If the reported bug *is* a validation error, the script reports that error; say so in the comment, and treat any other error as yours to fix.
+- **Assert against what state really holds.** In `resource.TestCheckResourceAttr`, the key `<object>.%` has three cases. For an object that is **not null**, it is the number of attributes the object's schema declares, null ones included, never the number that are set: an empty `config = {}` on a five-attribute object is `"5"`. For an object that **is null**, the key does not exist. And a check that expects `"0"` on a `.%` or `.#` key **passes when the key does not exist**, so `"0"` means "null or empty", never "no attribute is set". Decide which of the three the fixed provider will produce before you write the check, and when you quote the failure the check gives today, make sure it follows from these rules.
 
 If the bug cannot be expressed as an acceptance test (for example it is purely a plan-time or documentation defect that a unit test already covers), do not force one: keep the `reproduced-by-inspection` outcome, open no pull request, and say why in the comment.
 
