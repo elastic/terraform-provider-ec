@@ -87,7 +87,9 @@ outlived their PRs and were reused for later updates.
 To hand a branch back to Renovate, tick the rebase checkbox in the PR body or
 the PR's checkbox under "PR Edited (Blocked)" on the Dependency Dashboard;
 Renovate then rebuilds the branch and discards the manual commits.
-Alternatively close the PR and delete the branch.
+Close the PR and delete the branch only if you intend to abandon the update;
+Renovate normally treats a manually closed version-update PR as an instruction
+to ignore that update, not to recreate it.
 
 Commits pushed by `renovate-notice.yml` (NOTICE and serverless client
 regeneration) do not freeze a branch: their author is listed in
