@@ -7,7 +7,7 @@ require (
 	github.com/elastic/cloud-sdk-go v1.25.0
 	github.com/go-openapi/runtime v0.33.5
 	github.com/go-openapi/strfmt v0.27.4
-	github.com/hashicorp/go-changelog v0.0.0-20260907110944-10b1aebc564c
+	github.com/hashicorp/go-changelog v0.0.0-20261130121314-87b7c5f844b8
 	github.com/hashicorp/terraform-plugin-codegen-framework v0.4.1
 	github.com/hashicorp/terraform-plugin-codegen-openapi v0.3.0
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
