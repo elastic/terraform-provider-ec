@@ -6,13 +6,14 @@ to be changed by hand.
 
 ## Why
 
-`master` requires a pull request branch to be up to date before it merges, and nothing brings a
-branch up to date automatically. A pull request that is approved and green but behind `master`
-therefore needs someone to merge `master` into it and wait for another paid acceptance run. A Renovate pull request
-in that state waits indefinitely, because Elastic's shared Renovate preset sets
-`rebaseWhen: conflicted`. A merge queue replaces the up-to-date rule: GitHub builds
-the commit that would land on `master`, runs the required checks on it, and merges it when they
-pass.
+`master` requires a pull request branch to be up to date before it merges, and GitHub does not
+bring a branch up to date by itself. A pull request that is approved and green but behind `master`
+therefore needs someone to merge `master` into it and wait for another paid acceptance run. The
+exception is the pull requests Renovate automerges: Renovate rebases them when they fall behind,
+because [`renovate.json`](../../renovate.json) sets `rebaseWhen: behind-base-branch`, and each of
+those rebases is another paid run (see [`copilot-ruleset.md`](./copilot-ruleset.md)). A merge
+queue replaces the up-to-date rule: GitHub builds the commit that would land on `master`, runs the
+required checks on it, and merges it when they pass.
 
 ## What runs for a queue entry
 
@@ -69,7 +70,7 @@ commit, and block every merge.
    commits" enabled and that the pipeline's webhook on the repository lists the `merge_group`
    event. Then check two things that "Skip builds with existing commits" must not break. If either
    fails, remove `skip_builds_for_existing_commits` from `catalog-info.yaml` with a pull request.
-   Steps 2 to 4 do not have to wait for the second check:
+   Steps 2 to 5 do not have to wait for the second check:
    - comment `buildkite test this` on a pull request whose head commit already has a build, and
      confirm a new build starts. This is the only way a
      [reproducer-factory](./reproducer-factory.md) pull request, whose first build is always
@@ -92,10 +93,14 @@ commit, and block every merge.
    `gh-readonly-queue/master/…` commit, that the pull request merges, and that the push to
    `master` starts no second acceptance build. A second build is only wasted money, not a reason
    to undo the queue.
+5. Once the queue has merged pull requests without the up-to-date rule, remove the top-level
+   `rebaseWhen` from [`renovate.json`](../../renovate.json) with a pull request (see "Not changed").
 
 To undo, turn the two up-to-date options back on first and then "Require merge queue" off. The
 workflow triggers and pipeline settings are harmless without a queue: no `merge_group` event is
-sent.
+sent. If step 5 is already done, restore the top-level `rebaseWhen: behind-base-branch` in
+`renovate.json` as well, or automerged Renovate pull requests that fall behind `master` stop
+merging.
 
 ## Not verified before the first queued pull request
 
@@ -139,5 +144,9 @@ sent.
 - When an entry is removed from the queue, Buildkite cancels its build mid-run. The `pre-exit`
   sweep only deletes deployments and projects older than three hours, so what that build created
   is cleaned up by a later build.
-- [`renovate.json`](../../renovate.json) is untouched. With a queue, Renovate needs to rebase a
-  pull request only when it conflicts.
+- [`renovate.json`](../../renovate.json) is untouched and still sets
+  `rebaseWhen: behind-base-branch`. With a queue, Renovate needs to rebase a pull request only when
+  it conflicts. Step 5 removes the top-level setting, so that the `rebaseWhen: conflicted` of
+  Elastic's shared Renovate preset applies again; the two `rebaseWhen: conflicted` overrides in
+  `renovate.json` are then redundant. [`copilot-ruleset.md`](./copilot-ruleset.md) describes the
+  setting and says that the queue is not enabled; update it in the same pull request.
