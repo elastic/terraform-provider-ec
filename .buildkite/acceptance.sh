@@ -1,10 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-# Text-only PRs still need a green Buildkite status: master requires
-# buildkite/terraform-provider-ec-acceptance, and skip_ci_on_only_changed would
-# leave that context missing (blocking merge). Exit 0 here instead of running
-# the paid suite.
+# Text-only PRs, and text-only merge queue entries, still need a green Buildkite
+# status: master requires buildkite/terraform-provider-ec-acceptance, and
+# skip_ci_on_only_changed would leave that context missing (blocking merge).
+# Exit 0 here instead of running the paid suite.
 #
 # openspec/ and .changelog/ are in the skip set alongside the docs trees: neither
 # can change provider behaviour, so neither can break an acceptance test. This also
@@ -12,7 +12,7 @@ set -euo pipefail
 # without the skip every proposal would spend real money against the live Elastic
 # Cloud API. Note the predicate is "EVERY changed file matches", so an
 # implementation PR that also touches openspec/ still runs the suite.
-# The rule itself is docs_only_pr in acceptance-test-selection.sh, next to the other decisions about
+# The rule itself is docs_only_change in acceptance-test-selection.sh, next to the other decisions about
 # what a build runs, so it can be tested without running anything paid.
 # shellcheck source=.buildkite/acceptance-test-selection.sh
 source "$(dirname "${BASH_SOURCE[0]}")/acceptance-test-selection.sh"
@@ -31,7 +31,7 @@ if reproducer_factory_build_refused; then
   exit 1
 fi
 
-if docs_only_pr; then
+if docs_only_change; then
   echo "--- Skip acceptance tests (docs/dev-docs/openspec/changelog only)"
   # pre-exit still runs; skip sweep so a leftover cleanup failure cannot fail the required check.
   touch .buildkite/.skip-acceptance-sweep
@@ -51,7 +51,7 @@ make vendor
 # renovate: datasource=github-releases depName=hashicorp/terraform
 TERRAFORM_VERSION="1.17.2"
 # renovate: datasource=go depName=github.com/hashicorp/hc-install
-HC_INSTALL_VERSION="v0.10.0"
+HC_INSTALL_VERSION="v0.10.1"
 
 echo "--- Install Terraform ${TERRAFORM_VERSION}"
 terraform_dir="$(mktemp -d)"

@@ -125,6 +125,17 @@ test('workflow_dispatch → workflow_changes=true', async () => {
   assert.match(infos.join('\n'), /workflow_dispatch/);
 });
 
+test('merge_group → workflow_changes=true, so a merge queue entry always runs the workflow tests', async () => {
+  const { outputs, infos, core } = mockCore();
+  await classifyChanges({
+    github: {},
+    context: baseContext('merge_group'),
+    core,
+  });
+  assert.equal(outputs.workflow_changes, 'true');
+  assert.match(infos.join('\n'), /merge_group/);
+});
+
 test('pull_request mixed paths including .github/scripts → workflow_changes=true', async () => {
   const { outputs, core } = mockCore();
   await classifyChanges({
