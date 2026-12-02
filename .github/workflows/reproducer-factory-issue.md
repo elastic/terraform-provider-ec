@@ -1,4 +1,10 @@
 ---
+# The agent validates the Terraform configuration embedded in its repro test against the provider
+# schema (validate-repro-config.sh). That needs the CLI, and only `terraform validate`: offline, no
+# credential, nothing created. shared/setup-terraform.md installs it and stages it at bin/terraform,
+# where the script looks first. The fragment holds steps only, so nothing else merges in.
+imports:
+  - shared/setup-terraform.md
 name: Reproducer Factory Issue Intake
 description: >-
   Reacts to a trusted `reproducer-factory` issue event (or internal workflow dispatch) and delegates
@@ -498,20 +504,6 @@ steps:
       echo "GOROOT=$(go env GOROOT)" >> "$GITHUB_ENV"
       echo "GOPATH=$(go env GOPATH)" >> "$GITHUB_ENV"
       echo "GOMODCACHE=$(go env GOMODCACHE)" >> "$GITHUB_ENV"
-    shell: bash
-  # The agent validates the Terraform configuration embedded in its repro test against the provider
-  # schema (validate-repro-config.sh). That needs the CLI, and only `terraform validate`: offline,
-  # no credential, nothing created. setup-terraform installs under RUNNER_TEMP, which the sandbox
-  # does not mount, so the binary is staged at bin/terraform in the workspace; .gitignore already
-  # excludes `bin`. terraform_wrapper stays false: the wrapper is a Node shim, not the binary.
-  - name: Set up Terraform CLI
-    uses: hashicorp/setup-terraform@v4.0.1
-    with:
-      terraform_wrapper: false
-  - name: Stage the Terraform CLI for the agent sandbox
-    run: |
-      mkdir -p "$GITHUB_WORKSPACE/bin"
-      cp "$(command -v terraform)" "$GITHUB_WORKSPACE/bin/terraform"
     shell: bash
 # No post-steps upload of the repro directory, deliberately. gh-aw's "Redact secrets in logs" step
 # rewrites a fixed list of extensions (.txt .json .log .md .mdx .yml .jsonl .patch .html in v0.92.0)

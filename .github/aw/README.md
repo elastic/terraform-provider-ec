@@ -54,10 +54,10 @@ SHA. Consequences:
   `actions/setup-node` and `actions/upload-artifact`.
 - **Do not seed an Action no current workflow uses.** A non-scaffolding one is stripped by the next
   `make workflow-generate`, and the CI drift check (below) would then fail on an unrelated PR.
-  `hashicorp/setup-terraform@v4.0.1` **is** now recorded because the `code-factory-issue` workflow
-  imports `shared/setup-dev.md`, which uses the Terraform CLI for `make validate-examples`, and the
-  `reproducer-factory-issue` workflow uses it to run `terraform validate` on the configuration of
-  the test it writes; it stays only while a workflow references it.
+  `hashicorp/setup-terraform@v4.0.1` **is** now recorded because `shared/setup-terraform.md` uses it,
+  and two workflows import that fragment: `code-factory-issue`, whose agent runs
+  `make validate-examples`, and `reproducer-factory-issue`, whose agent runs `terraform validate` on
+  the configuration of the test it writes. It stays only while a workflow references it.
 - gh-aw's scaffolding Actions are emitted into **every** compiled workflow regardless of frontmatter —
   e.g. `gh aw compile` still injects an `actions/checkout` step even when a workflow sets
   `checkout: false` — so those pins are retained unconditionally, referenced or not. A clean drift

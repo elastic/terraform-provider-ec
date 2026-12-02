@@ -1,9 +1,11 @@
 ---
 # Model and engine config is single-sourced in shared/inference.md (as in change-factory and
-# issue-classifier); shared/setup-dev.md is the build environment. The AI-credit budget fields stay
-# inline below: gh-aw does not honor them from an import.
+# issue-classifier); shared/setup-terraform.md installs the Terraform CLI and shared/setup-dev.md is
+# the rest of the build environment. The AI-credit budget fields stay inline below: gh-aw does not
+# honor them from an import.
 imports:
   - shared/inference.md
+  - shared/setup-terraform.md
   - shared/setup-dev.md
 name: Code Factory Issue Intake
 timeout-minutes: 65

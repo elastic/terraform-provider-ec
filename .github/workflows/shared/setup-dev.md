@@ -9,17 +9,14 @@ steps:
       # had read-write access to (a cache-poisoning vector) under a key that never restores. The
       # caches are warmed on the host by make vendor/deps below instead.
       cache: false
-  - name: Setup Terraform CLI
-    uses: hashicorp/setup-terraform@v4.0.1
-    with:
-      terraform_wrapper: false
   - name: Export Go and Terraform paths for the AWF chroot
     run: |
       # The firewalled agent container sees $GITHUB_WORKSPACE but not the Go
-      # install or the RUNNER_TEMP path hashicorp/setup-terraform uses, so export
-      # GOROOT and stage the terraform binary into the workspace. GOPATH stays the
-      # host default ($HOME/go, not mounted in the sandbox); that is harmless because
-      # GOBIN is ./bin and the module/build caches are moved below.
+      # install, so export GOROOT. The Terraform CLI is installed and staged at
+      # bin/terraform by shared/setup-terraform.md, which every importer of this
+      # fragment also imports; this step only points TERRAFORM_BIN and PATH at it.
+      # GOPATH stays the host default ($HOME/go, not mounted in the sandbox); that
+      # is harmless because GOBIN is ./bin and the module/build caches are moved below.
       echo "GOROOT=$(go env GOROOT)" >> "$GITHUB_ENV"
       echo "GOPATH=$(go env GOPATH)" >> "$GITHUB_ENV"
       # Put the Go module + build caches under /tmp/gh-aw, which is the one host
@@ -32,9 +29,6 @@ steps:
       mkdir -p /tmp/gh-aw/gocache/mod /tmp/gh-aw/gocache/build
       echo "GOMODCACHE=/tmp/gh-aw/gocache/mod" >> "$GITHUB_ENV"
       echo "GOCACHE=/tmp/gh-aw/gocache/build" >> "$GITHUB_ENV"
-      TERRAFORM_BIN=$(command -v terraform)
-      mkdir -p "$GITHUB_WORKSPACE/bin"
-      cp "$TERRAFORM_BIN" "$GITHUB_WORKSPACE/bin/terraform"
       echo "TERRAFORM_BIN=$GITHUB_WORKSPACE/bin/terraform" >> "$GITHUB_ENV"
       echo "PATH=$GITHUB_WORKSPACE/bin:$PATH" >> "$GITHUB_ENV"
   - name: Setup Node.js
@@ -64,8 +58,9 @@ steps:
 # Dev environment setup (shared)
 
 Shared `imports:` fragment for cloud-provider factory workflows that need a build environment.
-Installs Go (no actions/cache; see the `cache: false` comment), the Terraform CLI (staged into `$GITHUB_WORKSPACE/bin` so the
-AWF chroot can find it), and Node.js; exports the Go env roots including `GOCACHE`; runs
+Installs Go (no actions/cache; see the `cache: false` comment) and Node.js; points `TERRAFORM_BIN`
+and `PATH` at the Terraform CLI that `shared/setup-terraform.md` (imported alongside) stages in
+`$GITHUB_WORKSPACE/bin`; exports the Go env roots including `GOCACHE`; runs
 `make vendor` + `make deps` on the runner host (golangci-lint is fetched from a host outside the
 agent firewall); and asserts a clean tree before the agent starts.
 

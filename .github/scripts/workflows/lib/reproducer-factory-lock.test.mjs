@@ -16,7 +16,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -265,6 +265,30 @@ const validateScriptPath = path.join(
 test('the agent job stages the real Terraform binary where git will not pick it up', () => {
   assert.match(lock, /uses: hashicorp\/setup-terraform@[0-9a-f]{40} # v\d[^\n]*\n\s+with:\n\s+terraform_wrapper: false\n/);
   assert.match(lock, /cp "\$\(command -v terraform\)" "\$GITHUB_WORKSPACE\/bin\/terraform"/);
+  // The install is single-sourced in a shared fragment (extract-on-second-use): no workflow or
+  // other fragment installs Terraform itself, this workflow imports the fragment, and so does every
+  // importer of shared/setup-dev.md, which only points TERRAFORM_BIN and PATH at bin/terraform.
+  const workflowsDir = path.join(repoRoot, '.github/workflows');
+  const workflowSources = [
+    ...readdirSync(workflowsDir).filter((f) => f.endsWith('.md')),
+    ...readdirSync(path.join(workflowsDir, 'shared')).filter((f) => f.endsWith('.md')).map((f) => `shared/${f}`),
+  ];
+  const importsOf = (text) => {
+    // List items at 0-2 spaces, with comment lines allowed between them.
+    const block = text.match(/^imports:\n((?: {0,2}(?:- |#).*\n)+)/m);
+    return block ? block[1].split('\n').filter((l) => /^ {0,2}- /.test(l)).map((l) => l.replace(/^ {0,2}- /, '').trim()) : [];
+  };
+  for (const file of workflowSources) {
+    const text = readFileSync(path.join(workflowsDir, file), 'utf8');
+    if (file !== 'shared/setup-terraform.md') {
+      assert.doesNotMatch(text, /uses: hashicorp\/setup-terraform@/, `${file} installs Terraform itself`);
+    }
+    if (importsOf(text).includes('shared/setup-dev.md')) {
+      assert.ok(importsOf(text).includes('shared/setup-terraform.md'), `${file} imports setup-dev.md without setup-terraform.md`);
+    }
+  }
+  const md = readFileSync(path.join(workflowsDir, 'reproducer-factory-issue.md'), 'utf8');
+  assert.ok(importsOf(md).includes('shared/setup-terraform.md'), 'reproducer-factory-issue.md must import shared/setup-terraform.md');
   // `bin` being ignored is the only thing that keeps the staged binary out of a `git add -A`.
   const ignore = readFileSync(path.join(repoRoot, '.gitignore'), 'utf8').split('\n');
   assert.ok(ignore.includes('bin'), '.gitignore must ignore bin');
