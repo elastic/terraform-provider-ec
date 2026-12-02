@@ -247,9 +247,9 @@ by `CENSUS_MAX_BYTES`.
     agent` step relies on `/tmp/gh-aw` being mounted into the agent sandbox, on `awf --env-all`
     forwarding variables written to `GITHUB_ENV`, on the staged directory staying outside the
     `Upload agent artifacts` paths, and on gh-aw not treating the step as a Go runtime request.
-    `sdk-source-lock.test.mjs` asserts the last two and the allowlist; re-check the first two
-    against the regenerated lock's `awf` command line (`--mount /tmp/gh-aw:/tmp/gh-aw:rw`,
-    `--env-all`). Also re-check gh-aw's `Redact secrets in logs` step, which scans text files under
-    `/tmp/gh-aw`, the staged module included.
+    `sdk-source-lock.test.mjs` asserts all four against the regenerated lock (the `awf` command
+    line's `--mount /tmp/gh-aw:/tmp/gh-aw:rw` and `--env-all`, with neither `GOMODCACHE` nor
+    `GOPROXY` under `--exclude-env`) and the allowlist. Still re-check gh-aw's `Redact secrets in
+    logs` step by hand: it scans text files under `/tmp/gh-aw`, the staged module included.
 - **Inspect egress:** assert on the compiled lock's `allowDomains` array (see *Network allowlist
   policy*). `gh aw domains` does not report it.

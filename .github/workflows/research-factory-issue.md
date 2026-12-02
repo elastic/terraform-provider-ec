@@ -350,7 +350,7 @@ steps:
       SDK_MODULE: github.com/elastic/cloud-sdk-go
       SDK_GOMODCACHE: /tmp/gh-aw/gomodcache
     run: |
-      set -uo pipefail
+      set -euo pipefail
       {
         echo "GOMODCACHE=${SDK_GOMODCACHE}"
         echo "GOPROXY=off"
@@ -749,9 +749,10 @@ SDK source as `cloud-sdk-go@<version>/<path>:<line>`; in the metadata `reference
 `external` with the URL `https://github.com/elastic/cloud-sdk-go/blob/<version>/<path>` (when
 `<version>` is a pseudo-version rather than a tag, put its trailing commit hash in the URL and
 keep the full version in the citation). If the directory is absent, read a file with
-`gh api repos/elastic/cloud-sdk-go/contents/<path>?ref=<version> --jq .content` piped through
-`base64 -d` — the decode is required, and `<version>` comes from `go.mod`, never from memory —
-and name the SDK as an unavailable local source under `### References`.
+`gh api repos/elastic/cloud-sdk-go/contents/<path>?ref=<ref> --jq .content` piped through
+`base64 -d` — the decode is required, and `<ref>` is the `go.mod` version (never from memory), or
+its trailing commit hash when it is a pseudo-version — and name the SDK as an unavailable local
+source under `### References`.
 
 **The critic reads the same staged copy** and verifies a `models.*` claim there, so give it the
 file and line. When the directory is absent the critic cannot read the SDK at all (its Bash is

@@ -1,7 +1,8 @@
 // Asserts the compiled research-factory lock stages the cloud-sdk-go source runner-side without
 // gh-aw treating the workflow as a Go runtime request: no actions/setup-go and no Go proxy hosts in
-// the firewall allowlists. Also pins the prompt, critic and rubric text that tells the agent where
-// the staged source is, and the go.mod / go.sum lines the staging step resolves.
+// the firewall allowlists. Also checks that the agent sandbox mounts /tmp/gh-aw and inherits the
+// GITHUB_ENV variables, and pins the prompt, critic and rubric text that tells the agent where the
+// staged source is, and the go.mod / go.sum lines the staging step resolves.
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import fs from 'node:fs';
@@ -273,6 +274,26 @@ describe('research-factory lock: cloud-sdk-go staging', () => {
     assert.ok(agents.includes(SDK_DIR_PREFIX), `the compiled critic prompt does not name ${SDK_DIR_PREFIX}`);
     assert.ok(!agents.includes('is not in this checkout'), 'the compiled critic prompt still says cloud-sdk-go is not in this checkout');
   });
+
+  test('the agent sandbox mounts /tmp/gh-aw and inherits the GITHUB_ENV variables the staging step writes', () => {
+    const s = step('agent', EXECUTE);
+    const awf = s.lines.filter((l) => /^\s*awf /.test(l));
+    assert.equal(awf.length, 1, `expected exactly one awf command line in "${EXECUTE}", found ${awf.length}`);
+    // Strip quotes and split --flag=value, so a change in how gh-aw formats arguments cannot hide
+    // an exclusion or fail on a harmless quoting change.
+    const args = awf[0]
+      .trim()
+      .split(/\s+/)
+      .flatMap((a) => a.replace(/^["']|["']$/g, '').split(/=(.*)/s).filter(Boolean));
+    const values = (flag) => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []));
+    // The staged module lives under /tmp/gh-aw; the sandbox must see the same path.
+    assert.ok(values('--mount').includes(`/tmp/gh-aw:/tmp/gh-aw:rw`), 'awf no longer mounts /tmp/gh-aw:/tmp/gh-aw:rw into the agent sandbox');
+    // GOMODCACHE and GOPROXY=off reach the sandbox only through --env-all.
+    assert.ok(args.includes('--env-all'), 'awf no longer passes --env-all; GOMODCACHE and GOPROXY=off would not reach the sandbox');
+    for (const name of ['GOMODCACHE', 'GOPROXY']) {
+      assert.ok(!values('--exclude-env').includes(name), `awf excludes ${name} from the sandbox environment`);
+    }
+  });
 });
 
 describe('research-factory sources: cloud-sdk-go staging', () => {
@@ -280,6 +301,9 @@ describe('research-factory sources: cloud-sdk-go staging', () => {
     const { body } = promptBody();
     assert.ok(body.includes(SDK_DIR_PREFIX), `the prompt body does not name ${SDK_DIR_PREFIX}`);
     assert.ok(!body.includes('no Go toolchain'), 'the prompt body still says there is no Go toolchain');
+    // A pseudo-version is not a git ref: the gh api fallback must use its commit hash.
+    assert.ok(body.includes('?ref=<ref>'), 'the prompt body gh api fallback no longer uses ?ref=<ref>');
+    assert.ok(/<ref>` is the `go\.mod` version[^]*?trailing commit hash/.test(body), 'the prompt body no longer defines <ref> for pseudo-versions');
     const stray = body.replaceAll('${{', '').includes('{{');
     assert.ok(!stray, 'the prompt body contains {{ outside ${{ ... }}; gh-aw renders the body as a template');
   });
