@@ -279,6 +279,13 @@ test('the prompt routes Terraform through the validate script and states what `.
   assert.match(md, /It must end with `validate-repro-config: OK`/);
   assert.match(md, /`\/tmp\/gh-aw\/agent\/repro\/config-<n>\.tf\.txt`, never inside the repository checkout/);
   assert.match(md, /If Terraform's output suggests running `terraform init`, do not/);
+  // Validators check placeholder values too (a deployment_id must be 32 characters), so a sample
+  // has to satisfy them, and an error caused by the sample is not a reason to change the test.
+  assert.doesNotMatch(md, /any string will do/);
+  assert.match(md, /replace every `fmt\.Sprintf` placeholder with a sample value the schema accepts/);
+  assert.match(md, /An error about a value you put in for a placeholder is about your sample, not the test/);
+  // ...unless the run-time value is rejected the same way and that rejection is the reported bug.
+  assert.match(md, /and that rejection is not the reported bug; if it is the bug, keep the value and say so in the comment/);
   assert.match(md, /Never invoke the `terraform` binary yourself\./);
   // The check that cannot be mechanised is at least stated, all three cases of it.
   assert.match(md, /the number of attributes the object's schema declares, null ones included/);

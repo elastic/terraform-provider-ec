@@ -12,8 +12,8 @@
 #
 # Usage: validate-repro-config.sh <config-file>
 #   <config-file> is the configuration as Terraform receives it: every fmt.Sprintf placeholder
-#   already replaced with a sample value, and no `terraform {}` or `provider {}` block. Its name
-#   and extension do not matter.
+#   already replaced with a sample value the schema accepts, and no `terraform {}` or `provider {}`
+#   block. Its name and extension do not matter.
 #
 # Exit status: 0 the configuration is valid; 1 it is not; 2 this script could not do its job
 # (bad usage, a configuration it refuses to look at, a missing tool, a provider that does not build).
