@@ -301,14 +301,15 @@ test('the validate script has one Terraform invocation and it is `validate`', ()
 // Runs the script with stand-ins for `go` and `terraform`, so the suite needs neither toolchain and
 // nothing real is built or validated. The stand-in CLI records its arguments, its environment and
 // the CLI configuration it was pointed at.
-function runValidate(configBody, { terraformExit = 0, goExit = 0, env = {} } = {}) {
+function runValidate(configBody, { terraformExit = 0, goExit = 0, env = {}, tmpdir: callerTmpdir } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'validate-repro-config-test-'));
   try {
     const fakeBin = path.join(dir, 'fakebin');
     mkdirSync(fakeBin);
     const record = path.join(dir, 'record');
     writeFileSync(path.join(fakeBin, 'go'),
-      `#!/usr/bin/env bash\nif [ ${goExit} -ne 0 ]; then echo "go: build failed" >&2; exit ${goExit}; fi\n` +
+      `#!/usr/bin/env bash\necho "TMPDIR=$TMPDIR" > "${record}.go"\n` +
+      `if [ ${goExit} -ne 0 ]; then echo "go: build failed" >&2; exit ${goExit}; fi\n` +
       'while [ "$#" -gt 0 ]; do if [ "$1" = "-o" ]; then : > "$2"; fi; shift; done\n');
     const fakeTerraform = path.join(fakeBin, 'terraform');
     writeFileSync(fakeTerraform,
@@ -320,15 +321,17 @@ function runValidate(configBody, { terraformExit = 0, goExit = 0, env = {} } = {
     writeFileSync(file, configBody);
     const result = spawnSync('bash', [validateScriptPath, file], {
       encoding: 'utf8',
-      env: { ...process.env, ...env, TMPDIR: dir, TERRAFORM_BIN: fakeTerraform, PATH: `${fakeBin}:${process.env.PATH}` },
+      env: { ...process.env, ...env, TMPDIR: callerTmpdir ?? dir, TERRAFORM_BIN: fakeTerraform, PATH: `${fakeBin}:${process.env.PATH}` },
     });
     return {
+      tmpdir: callerTmpdir ?? dir,
       status: result.status,
       stdout: result.stdout,
       stderr: result.stderr,
       terraformCalled: existsSync(record),
       record: existsSync(record) ? readFileSync(record, 'utf8') : '',
       files: existsSync(`${record}.files`) ? readFileSync(`${record}.files`, 'utf8') : '',
+      goRecord: existsSync(`${record}.go`) ? readFileSync(`${record}.go`, 'utf8') : '',
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -353,6 +356,8 @@ test('the validate script reports the CLI verdict and runs it with no EC_ or TF_
   const leaked = envPart.split('\n').filter((l) => /^(EC|TF)_/.test(l)).map((l) => l.split('=')[0]).sort();
   assert.deepEqual(leaked, ['TF_CLI_CONFIG_FILE', 'TF_IN_AUTOMATION']);
   assert.match(envPart, /^CHECKPOINT_DISABLE=1$/m);
+  // A TMPDIR that passes the probe reaches Terraform unchanged.
+  assert.equal((envPart.match(/^TMPDIR=(.*)$/m) || [])[1], ok.tmpdir);
   assert.match(rcPart, /dev_overrides \{\n\s+"elastic\/ec" = "\S+\/provider"\n\s+\}\n\s+direct \{\}/);
   // The configuration is validated beside a providers file that names this provider's source.
   assert.deepEqual(ok.files.trim().split('\n').sort(), ['main.tf', 'providers.tf']);
@@ -363,6 +368,17 @@ test('the validate script reports the CLI verdict and runs it with no EC_ or TF_
   assert.match(invalid.stderr, /FAILED/);
   // Terraform's own text can suggest `terraform init`; the script's last word must contradict it.
   assert.match(invalid.stderr, /Do not run terraform init, plan or apply/);
+});
+
+test('go build and Terraform get the work directory\'s TMPDIR, not one the script rejected', () => {
+  const rejected = path.join(tmpdir(), 'validate-repro-config-missing-tmpdir');
+  rmSync(rejected, { recursive: true, force: true });
+  const result = runValidate(validConfig, { tmpdir: rejected });
+  assert.equal(result.status, 0, result.stderr);
+  const tmpdirOf = (text) => (text.match(/^TMPDIR=(.*)$/m) || [])[1];
+  const used = tmpdirOf(result.record);
+  assert.ok(used === '/tmp/gh-aw' || used === '/tmp', `terraform saw TMPDIR=${used}`);
+  assert.equal(tmpdirOf(result.goRecord), used);
 });
 
 test('a provider that does not build is not reported as an invalid configuration', () => {
@@ -413,7 +429,6 @@ test('the validate script refuses configurations the repro rules forbid, before 
     assert.match(result.stderr, message, name);
     assert.equal(result.terraformCalled, false, name);
   }
-  // Attribute names and comments that merely contain the words are not blocks.
   // Words are not blocks: whole-line comments, attribute names, and prose inside strings.
   const allowed = [
     '# The data source below reads the stack; this resource is minimal.',

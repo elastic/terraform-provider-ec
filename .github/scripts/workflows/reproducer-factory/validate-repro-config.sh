@@ -48,10 +48,12 @@ fi
 
 # --- Work directory -------------------------------------------------------------------------------
 # Chosen first, because the checks below read a filtered copy of the configuration from it. The
-# built provider is executed by Terraform, so the directory has to be writable and allow execution. In the agent sandbox /tmp/gh-aw is the one path known to be mounted read-write.
+# built provider is executed by Terraform, so the directory has to be writable and allow execution.
+# In the agent sandbox /tmp/gh-aw is the one path known to be mounted read-write.
 work=""
 for base in "${TMPDIR:-}" /tmp/gh-aw /tmp; do
     [ -n "${base}" ] && [ -d "${base}" ] || continue
+    case "${base}" in /*) ;; *) continue ;; esac # relative: wrong once go build runs from repo_root
     case "${base}" in *'"'* | *\\*) continue ;; esac # would break the quoting in the CLI config below
     candidate="$(mktemp -d "${base%/}/validate-repro-config.XXXXXX" 2>/dev/null)" || continue
     printf '#!/bin/sh\nexit 0\n' > "${candidate}/probe"
@@ -66,6 +68,11 @@ if [ -z "${work}" ]; then
     say "no writable directory that allows execution (tried TMPDIR, /tmp/gh-aw, /tmp)"
     exit 2
 fi
+# go build and Terraform must use the directory that passed the probe, not a TMPDIR the loop above
+# rejected. Terraform starts the provider with this environment, and the provider puts its plugin
+# Unix socket under TMPDIR.
+tmp_base="${work%/*}"
+export TMPDIR="${tmp_base:-/}"
 trap 'rm -rf "${work}"' EXIT
 mkdir "${work}/provider" "${work}/config"
 
@@ -97,7 +104,7 @@ checked="${work}/checked"
 grep -aEv '^[[:space:]]*(#|//)' -- "${config}" > "${checked}" || true
 note="(a string or trailing comment that spells out such a block counts too; reword it)"
 
-# The test harness supplies the provider, so a block of the configuration's own would either clash
+# The test harness supplies the provider, so a block of the configuration's own would clash
 # with the override below. A label may be quoted or bare, and a quoted one needs no space before it.
 label='([[:space:]]*"[^"]*"|[[:space:]]+[^[:space:]"{=]+)'
 if grep -aEq "(^|[^A-Za-z0-9_.\"-])(terraform|provider)(${label})?[[:space:]]*\{" -- "${checked}"; then
