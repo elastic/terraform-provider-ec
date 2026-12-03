@@ -10,6 +10,9 @@
   ],
   "automerge": true,
   "automergeType": "pr",
+  "labels": [
+    "libra-skip"
+  ],
   "rebaseWhen": "behind-base-branch",
   "ignorePaths": [
     ".github/workflows/*.lock.yml"
@@ -49,11 +52,13 @@
         "go.uber.org/mock"
       ],
       "automerge": false,
-      "rebaseWhen": "conflicted"
+      "rebaseWhen": "conflicted",
+      "labels": []
     }
   ],
   "major": {
     "automerge": false,
-    "rebaseWhen": "conflicted"
+    "rebaseWhen": "conflicted",
+    "labels": []
   }
 }
