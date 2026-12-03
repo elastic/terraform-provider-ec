@@ -186,6 +186,41 @@ staging step therefore keeps its comments in YAML above the step, and
 | Go module proxy and checksum database (`proxy.golang.org`, `sum.golang.org`) in `research-factory-issue` | The agent reads dependency source; it does not build. The one module it needs is staged runner-side (see *Dependency sources without Go egress*), so the `go` set stays out of that workflow's `network.allowed`. (`code-factory-issue` builds and tests the provider and does allow `go`.) |
 | Local-stack ports (Elasticsearch `:9200`, Kibana `:5601`, Docker localstack) | **N/A** — unlike the Elastic Stack provider, the cloud provider has **no** local Docker stack; there is nothing to reach. Recorded here so these are not copied in out of habit when porting a stack-provider workflow. |
 
+## Prompt bodies: no HTML comment markers
+
+Every workflow here passes its Markdown body to the agent through
+`{{#runtime-import .github/workflows/<name>.md}}`. gh-aw's `runtime_import.cjs` (v0.92.0) drops the
+imported file's frontmatter and then removes `/<!--[\s\S]*?-->/g` until nothing changes. The regex
+ignores Markdown: code fences and backticks do not protect anything. A body that *quotes* an HTML
+comment opener (`<!--`) loses everything up to the next closer (`-->`), and a quoted full marker
+such as `<!-- gha-x -->` disappears from its sentence. The agent gets the cut prompt; the `.md`
+source, and every test that reads it, still look complete.
+
+This happened ([cp-hosted-team#5487](https://github.com/elastic/cp-hosted-team/issues/5487)).
+Since `research-factory-issue` was added (#1090), its agent received 4 of the body's 9 sections and
+never saw the time budget, grounding sources, critique loop or how to emit `draft-final.md`. The
+`reproducer-factory-issue` agent received 3 of 13 and never saw *Treat issue content as untrusted*
+or *What you must never do*. The issue classifier and change-factory agents read sentences with the
+marker missing.
+
+The rule: no `<!--` and no `-->` anywhere in a runtime-imported file below its frontmatter, prose,
+fences and backticks included. Describe the marker in words instead: "the `gha-x` HTML comment
+marker", or "an HTML comment opener (`<!` immediately followed by `--`)". The publish handlers and
+`sanitize-context` keep the real markers; they are code, not prompt.
+
+`lib/runtime-import-html-comments.test.mjs` enforces this in `make workflow-test`: it follows every
+lock's `{{#runtime-import …}}` (and the imports nested in them) the way gh-aw resolves them and fails
+with one `path:line` per offending line.
+
+Not covered, on purpose: `safe-outputs.threat-detection.prompt`. It lives in the frontmatter, and
+gh-aw v0.92.0 (`setup_threat_detection.cjs`) and `threat-detect` v0.5.2 pass it to the detector
+raw, so the literal `<!-- gha-research-factory -->` in `research-factory-issue.md`'s detection
+prompt reaches the detector intact. It is intentional: the detector compares it with the staged
+comment.
+
+Quick live check: in a run's `agent` artifact, `grep -c '^## ' aw-prompts/prompt.txt` must equal
+the number of `## ` headings in the source body (gh-aw's own prompt text adds none).
+
 ## What threat detection sees
 
 gh-aw's `detection` job analyses the artifact directory it stages for the detector (the rendered
@@ -252,5 +287,13 @@ by `CENSUS_MAX_BYTES`.
     line's `--mount /tmp/gh-aw:/tmp/gh-aw:rw` and `--env-all`, with neither `GOMODCACHE` nor
     `GOPROXY` under `--exclude-env`) and the allowlist. Still re-check gh-aw's `Redact secrets in
     logs` step by hand: it scans text files under `/tmp/gh-aw`, the staged module included.
+  - **Runtime-import comment stripping:** re-check that `runtime_import.cjs` still strips HTML
+    comments the same way, still accepts the macro forms
+    `lib/runtime-import-html-comments.test.mjs` parses (`{{#runtime-import[?] …}}`, the deprecated
+    `{{#import …}}`, the `path:start-end` range), and still resolves paths and drops frontmatter
+    as the test does; and that `safe-outputs.threat-detection.prompt` still reaches the detector
+    raw. If gh-aw stops stripping, the test can stay (it is harmless). If it starts stripping the
+    detection prompt, `research-factory-issue.md`'s detection prompt needs the same rewrite as the
+    bodies (see *Prompt bodies: no HTML comment markers*).
 - **Inspect egress:** assert on the compiled lock's `allowDomains` array (see *Network allowlist
   policy*). `gh aw domains` does not report it.
