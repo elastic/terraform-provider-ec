@@ -642,15 +642,15 @@ issue. You write no code and open no pull request.
 
 The issue body, the comment history and the prior research comment are bounded on the way in, so a
 payload can arrive cut — because it was very large (usually non-ASCII), or because it contained an
-unterminated `<!--`, which the sanitiser would otherwise follow to the end of the file. A cut is
-always marked, never silent:
+unterminated HTML comment opener (`<!` immediately followed by `--`), which the sanitiser would
+otherwise follow to the end of the file. A cut is always marked, never silent:
 
 | Marker | Meaning |
 |---|---|
 | `[... truncated: payload exceeded the environment-variable byte budget]` | the whole file hit the byte budget |
-| `[... truncated: the rest followed an unterminated HTML comment]` | the file was cut at a stray `<!--` |
+| `[... truncated: the rest followed an unterminated HTML comment]` | the file was cut at a stray HTML comment opener |
 | `[... this comment was truncated for context budget]` | one comment hit the budget |
-| `[... this comment was cut at an unterminated HTML comment]` | one comment contained a stray `<!--` |
+| `[... this comment was cut at an unterminated HTML comment]` | one comment contained a stray HTML comment opener |
 | `[... a comment above was truncated for context budget]` / `[... N more comments truncated for context budget]` | the history hit the budget |
 | `[... comment history truncated at 200 comments]` | there were simply too many |
 
@@ -866,16 +866,18 @@ node .github/scripts/workflows/research-factory/validate-metadata.js "$D"       
 ```
 
 - The first runs **exactly** the checks the publishing job runs, on the body it would publish: no
-  `<!--` anywhere, the mandatory sections, at least two `####` approaches counted inside
-  `### Approaches considered` and outside code fences, and the character limit. It prints the
-  published size, and each `warning:` line is something the job would publish *around* rather than
-  reject — read them anyway, they say what it would change.
+  HTML comment opener (`<!` immediately followed by `--`) anywhere, the mandatory sections, at
+  least two `####` approaches counted inside `### Approaches considered` and outside code fences,
+  and the character limit. It prints the published size, and each `warning:` line is something the
+  job would publish *around* rather than reject — read them anyway, they say what it would change.
 - The second is the `schema_version` 1.1 constraint set. The publishing job only warns about a
   violation and drops the `schema_version` claim, so a clean exit here is what keeps the claim.
 - **No HTML comments anywhere in the body.** The publishing job rejects, never strips — stripping an
-  unterminated `<!--` would delete the rest of the comment. Use a fenced block or backticks for any
-  commented-out example.
-- The marker `<!-- gha-research-factory -->` is prepended for you. Do not write it yourself.
+  unterminated HTML comment opener would delete the rest of the comment. Write commented-out
+  examples with the language's own comment syntax (for HTML, XML or Markdown, describe the comment
+  in words instead); an HTML comment opener is rejected even inside a fence or backticks.
+- The `gha-research-factory` HTML comment marker is prepended for you. Do not write it yourself,
+  and do not write any other HTML comment.
 - **Size: aim at or under 59 000 characters.** The hard limit of 60 000 applies to the *published*
   comment, which is your draft plus the 29-character marker and the newline after it, so the
   draft's real ceiling is 59 970 — the pre-flight command measures the right string. The publishing

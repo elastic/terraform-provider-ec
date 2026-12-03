@@ -339,10 +339,10 @@ Determine the intended change from these sources, highest precedence first:
    maintainer typed after the `/change-factory` command. It is the final say on design decisions
    and overrides everything else.
 2. **Research comment** — `research_comment.md`, when non-empty. It is a `research-factory`
-   summary authored by `github-actions[bot]` and marked `<!-- gha-research-factory -->`. When
-   present, treat its recommendation as the scope baseline. It is normally **absent** (the
-   research factory has not run), and absence is the default, expected path — author from the
-   issue in that case.
+   summary authored by `github-actions[bot]` and marked with the `gha-research-factory` HTML
+   comment marker. When present, treat its recommendation as the scope baseline. It is normally
+   **absent** (the research factory has not run), and absence is the default, expected path —
+   author from the issue in that case.
 3. **Issue title and body** — the baseline when neither of the above is present.
 
 You **must not** modify the research comment, add or remove its marker, or emit any

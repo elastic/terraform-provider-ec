@@ -179,7 +179,7 @@ For each issue in `issues_json`:
 3. Call `apply_routing` once for that issue. Pass the issue number, exactly one `category` (`needs-research`, `needs-reproduction`, `needs-spec`, or `needs-human`), and the classification `comment`.
    - Do not pass `triaged`. The handler applies `triaged` together with that category, then posts the comment.
    - Never request `research-factory`, `change-factory`, `code-factory`, or `reproducer-factory`. Those are human promotion labels.
-   - The comment must start with `<!-- gha-issue-classifier -->` on the first line.
+   - Do not add the `gha-issue-classifier` HTML comment marker; the `apply_routing` handler prepends it.
    - Explain which routing label was applied and what it means in plain, friendly language.
    - Say what happens next: a maintainer promotes the issue by applying the matching factory label. The factory does not start automatically. For `needs-human`, say a maintainer will review it and that it is not promoted to a factory automatically.
    - Invite the reporter to comment if they believe the classification is wrong.
@@ -193,7 +193,6 @@ Use a comment like the following as a model for each category. Adapt the languag
 
 **For `needs-research`:**
 ```
-<!-- gha-issue-classifier -->
 Thanks for filing this! I've added the **`needs-research`** and **`triaged`** labels to this issue.
 
 This looks like a feature request with a clear scope. A maintainer can promote it by applying the `research-factory` label. That does not happen automatically.
@@ -203,7 +202,6 @@ If I've misclassified this or you have additional context, please leave a commen
 
 **For `needs-reproduction`:**
 ```
-<!-- gha-issue-classifier -->
 Thanks for the bug report! I've added the **`needs-reproduction`** and **`triaged`** labels to this issue.
 
 This looks like a reproducible bug. A maintainer can promote it by applying the `reproducer-factory` label. That does not happen automatically.
@@ -213,7 +211,6 @@ If I've misclassified this or you have additional context, please leave a commen
 
 **For `needs-spec`:**
 ```
-<!-- gha-issue-classifier -->
 Thanks for this detailed report! I've added the **`needs-spec`** and **`triaged`** labels to this issue.
 
 This issue is specific enough that a maintainer can promote it by applying the `change-factory` label. That does not happen automatically.
@@ -223,7 +220,6 @@ If I've misclassified this or you have additional context, please leave a commen
 
 **For `needs-human`:**
 ```
-<!-- gha-issue-classifier -->
 Thanks for filing this! I've added the **`needs-human`** and **`triaged`** labels to this issue.
 
 This issue needs a human decision before it can be routed. It is not promoted to a factory automatically. It may need clarification, reproduction detail, or a more specific description of the requested change.
