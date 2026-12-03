@@ -136,6 +136,6 @@ builds" setting cancels the run for the first. Under `behind-base-branch`:
   merges or is closed;
 - several green PRs land one at a time, each landing rebasing the rest.
 
-Fix or close a Renovate PR whose acceptance run keeps failing instead of
-leaving it open; a closed PR with a group title comes back on Renovate's next
-run.
+If `rebaseWhen: behind-base-branch` is ever set again, fix or close a Renovate
+PR whose acceptance run keeps failing instead of leaving it open; a closed PR
+with a group title comes back on Renovate's next run.

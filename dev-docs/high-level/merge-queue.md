@@ -12,8 +12,8 @@ run. The queue replaces the up-to-date rule: GitHub builds the commit that would
 runs the required checks on it, and merges it when they pass.
 
 To merge a pull request, use "Merge when ready". GitHub adds it to the queue once it is approved
-and its required checks are green on its own head commit. Renovate adds the pull requests it
-automerges by itself.
+and its required checks are green on its own head commit. Renovate adds its automerged pull
+requests to the queue itself.
 
 ## What runs for a queue entry
 
@@ -50,15 +50,17 @@ skipped (not seen yet, see "Not verified"). The provider code is then the same a
 `master` commit, and the next full run on `master` is the daily scheduled build, which is set up
 in the Buildkite UI and is not part of `catalog-info.yaml`.
 
-With the setting on, the daily scheduled build still runs on a commit that already has a build.
-So do a build the PR bot starts for `buildkite test this` and "Rebuild" in the Buildkite UI, on
-a commit whose earlier build had failed. If a commit is left with a failed build and no new one
-starts, use one of those two.
+With `skip_builds_for_existing_commits` on, the daily scheduled build still runs on a commit that
+already has a build. So do a build the PR bot starts for `buildkite test this` and "Rebuild" in
+the Buildkite UI, on a commit whose earlier build had failed. If a commit is left with a failed
+build and no new one starts, use "Rebuild", or `buildkite test this` when the commit is the head
+of a pull request.
 
-A pull request therefore gets at least one acceptance run for each push to its branch and one more in the
-queue. A failed or timed-out queue run removes the pull request from the queue, and every entry
-behind it is rebuilt; add the pull request again to retry. Nobody is told when this happens to an
-automerged Renovate pull request, so look at open Renovate pull requests when a queue run fails.
+A pull request therefore gets at least one acceptance run for each push to its branch and one
+more in the queue. A failed or timed-out queue run removes the pull request from the queue, and
+every entry behind it is rebuilt; add the pull request again to retry. Nobody is told when this
+happens to an automerged Renovate pull request, so look at open Renovate pull requests when a
+queue run fails.
 
 Nothing retries a failed acceptance run on a Renovate branch either. Renovate rebases a branch
 only when it conflicts with `master`, so a Renovate pull request whose run failed stays red, and
@@ -87,14 +89,17 @@ GitHub's API cannot switch a merge queue on or off in a branch protection.
 
 To undo, turn the two up-to-date options back on first and then "Require merge queue" off. Then
 restore the three `rebaseWhen` values in `renovate.json` that
-[`copilot-ruleset.md`](./copilot-ruleset.md) describes, or automerged Renovate pull requests that
-fall behind `master` stop merging. The workflow triggers and pipeline settings are harmless
-without a queue: no `merge_group` event is sent.
+[`copilot-ruleset.md`](./copilot-ruleset.md) describes (#1136 added them), or automerged Renovate
+pull requests that fall behind `master` stop merging. Update this page, that one,
+[`testing.md`](./testing.md) and [`README.md`](./README.md) in the same pull request. The
+workflow triggers and pipeline settings are harmless without a queue: no `merge_group` event is
+sent.
 
-## Checked when the queue was switched on
+## Checked so far
 
-Observed between 2026-12-01 and 2026-12-03. The first three pull requests that merged through the
-queue showed that:
+Observed between 2026-12-01 and 2026-12-03; the pipeline settings in `catalog-info.yaml` were
+merged on 2026-11-30, two days before the queue was switched on. The first three pull requests
+that merged through the queue showed that:
 
 - all five required checks report on the queue commit, including `Workflows Gate`, which is
   required by a ruleset and not by the branch protection;
