@@ -25,7 +25,14 @@ things:
    `reproducer-factory/issue-<N>`. The pull request contains a single file,
    `ec/acc/issue_<N>_acc_test.go`, with a single test, `TestAccReproduceIssue<N>`.
 
-The agent writes that acceptance test and checks that it compiles. It does not run it.
+The agent writes that acceptance test, checks that it compiles, and validates the Terraform
+configuration inside it against the provider schema with `terraform validate`, offline and without
+a credential (`validate-repro-config.sh`). It does not run the test.
+
+That validation exists to catch an honest mistake, such as a missing required attribute, before a
+maintainer spends a paid run on it. The script also refuses configurations that plainly break the
+rules (another provider, a module, a provisioner), but by matching text, so it is not a security
+control: reading the test before commenting remains the only gate.
 
 ## The test fails on purpose
 
