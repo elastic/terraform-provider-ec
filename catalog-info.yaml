@@ -41,8 +41,8 @@ spec:
         cancel_when_merge_group_destroyed: true
         # A merge queue moves master to the commit its queue build has just passed on, so the push
         # to master would otherwise repeat the paid suite on the same commit. Without a queue a
-        # squash merge is a new commit and is still built. What else this setting suppresses is
-        # not verified; dev-docs/high-level/merge-queue.md lists the checks to make after merging.
+        # squash merge is a new commit and is still built. dev-docs/high-level/merge-queue.md
+        # records which other builds were seen to run with this setting on.
         skip_builds_for_existing_commits: true
       teams:
         control-plane-hosted-applications:

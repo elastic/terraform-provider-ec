@@ -1,9 +1,8 @@
 # The "Copilot" repository ruleset and Renovate rebasing
 
 Two settings decide whether Renovate PRs keep moving in this repository: the
-target of the repository ruleset named **Copilot**, and `rebaseWhen` in
-[`renovate.json`](../../renovate.json). This page records why each is set the
-way it is.
+target of the repository ruleset named **Copilot**, and when Renovate rebases
+its branches (`rebaseWhen`). This page records why each is set the way it is.
 
 ## The ruleset must target the default branch only
 
@@ -102,22 +101,30 @@ regeneration) do not freeze a branch: their author is listed in
 
 ## Renovate rebasing (`rebaseWhen`)
 
-`master` requires branches to be up to date before merging and nothing brings
-a branch up to date automatically, so a Renovate PR that is approved and green but
-behind `master` can only merge after Renovate rebases it. Elastic's shared
-Renovate preset sets `rebaseWhen: conflicted`, under which that rebase never
-happens. `renovate.json` therefore sets:
+`renovate.json` does not set `rebaseWhen`. Elastic's shared Renovate preset
+sets `rebaseWhen: conflicted`, so Renovate rebases a PR only when it conflicts
+with `master`. A PR does not have to be up to date to merge, because PRs merge
+through a merge queue; see [`merge-queue.md`](./merge-queue.md). Rebasing only
+on conflict also means nothing retries a failed acceptance run on a Renovate
+branch: comment `buildkite test this` on the PR or tick its rebase checkbox.
+
+From 2026-11-30 until shortly after the merge queue came into use on
+2026-12-02, `renovate.json` set:
 
 - `rebaseWhen: behind-base-branch` at the top level, for PRs Renovate
-  automerges.
+  automerges. `master` required branches to be up to date before merging, so a
+  Renovate PR that was approved and green but behind `master` could only merge
+  after Renovate rebased it, and under `conflicted` that rebase never happened.
 - `rebaseWhen: conflicted` for major updates and the "serverless client
   generators" group. Those wait for a human review, and rebasing them on every
-  change to `master` would only start acceptance runs nobody is waiting for.
+  change to `master` would only have started acceptance runs nobody was waiting
+  for.
 
-The values are explicit because `auto` would resolve to `behind-base-branch`
-for every PR in a repository that requires up-to-date branches.
+The values were explicit because `auto` resolves to `behind-base-branch` for
+every PR in a repository that requires up-to-date branches. Set them again if
+the merge queue is ever turned off and the up-to-date rule comes back.
 
-### Cost
+### Cost of `behind-base-branch`
 
 Each rebase starts one full run of the paid Buildkite acceptance pipeline. A PR
 that changes `go.mod` or `go.sum` gets two pushes per rebase, Renovate's and
@@ -131,5 +138,4 @@ builds" setting cancels the run for the first. Under `behind-base-branch`:
 
 Fix or close a Renovate PR whose acceptance run keeps failing instead of
 leaving it open; a closed PR with a group title comes back on Renovate's next
-run. A GitHub merge queue on `master` would remove the need for
-these rebases; it is not enabled.
+run.
