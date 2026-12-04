@@ -12,7 +12,10 @@ paths:
     - "**/go.sum"
     - "package-lock.json"
     - "NOTICE"
-    - "**/*.gen.go"
+    # Exact paths, not "**/*.gen.go": a new *.gen.go file anywhere else is reviewed.
+    - "ec/internal/gen/serverless/client.gen.go"
+    - "ec/internal/gen/serverless/mocks/client.gen.go"
+    - "ec/ecresource/projectresource/mocks.gen.go"
     - "ec/internal/gen/serverless/spec.json"
     - "ec/internal/gen/serverless/spec-mod.json"
     - "ec/internal/gen/serverless/serverless-project-api-dereferenced.yml"

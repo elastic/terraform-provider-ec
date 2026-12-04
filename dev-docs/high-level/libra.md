@@ -49,17 +49,16 @@ Renovate PR once, on open; the later pushes carry the label and are skipped.
 
 ## Access
 
-Libra's GitHub token for this repository (granted in `elastic/catalog-info`
-`resources/github-token-policies/token-policy-libra.yaml`) has `contents`, `pull_requests` and
-`statuses` write, and `issues` and `members` read. It posts reviews and commit statuses, and
-resolves its own review threads once a later commit fixes the finding.
+Libra's access to this repository is granted in `elastic/catalog-info`. It posts reviews and
+commit statuses, and resolves its own review threads once a later commit fixes the finding.
 
 ## What is excluded
 
 `paths.exclude` in `settings.yaml` removes generated and vendored files from review and from
 Libra's code search: `go.sum` files, `package-lock.json`, `NOTICE`, the oapi-codegen client and
-mockgen mocks (`*.gen.go`), the serverless spec JSON and the vendored project API spec, the
-generated `docs/`, and the gh-aw `.lock.yml` / `actions-lock.json` files. Their sources stay in
+mockgen mocks (the three existing `*.gen.go` files, listed by exact path so that a new `*.gen.go`
+file is still reviewed), the serverless spec JSON and the vendored project API spec, the generated
+`docs/`, and the gh-aw `.lock.yml` / `actions-lock.json` files. Their sources stay in
 review (`templates/`, `examples/`, schema `Description`s, the generator inputs under
 `ec/internal/gen/serverless/`).
 
