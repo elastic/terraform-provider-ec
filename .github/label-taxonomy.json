@@ -15,6 +15,7 @@
     "phase-specification",
     "phase-coding",
     "verify-openspec",
+    "libra-skip",
     "duplicate-code",
     "semantic-refactor",
     "schema-coverage",
@@ -133,6 +134,14 @@
       "category": "gate",
       "applied_by": "human (maintainer)",
       "lifecycle": "Applied to a PR. Deterministic step removes it when openspec-verify-label starts."
+    },
+    {
+      "name": "libra-skip",
+      "color": "ededed",
+      "description": "Libra AI code review skips this PR. Removing it starts a review of the current head.",
+      "category": "gate",
+      "applied_by": "human (any author); Renovate via renovate.json labels",
+      "lifecycle": "Applied to a PR. Read by Libra on each pull_request webhook delivery; nothing removes it."
     },
     {
       "name": "duplicate-code",

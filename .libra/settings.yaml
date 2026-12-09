@@ -1,0 +1,40 @@
+# Libra AI code review settings. Read only from master; changes in a PR do not affect that PR's
+# own review. Docs: https://github.com/elastic/libra/blob/main/docs/repository-configuration.md
+version: 1
+# No required_labels: every non-draft PR is reviewed (cp-hosted-team#5452). Drafts are skipped by
+# default (review_drafts: false).
+skip_labels:
+  - libra-skip
+paths:
+  exclude:
+    # Generated or vendored. The serverless *_gen.go schema files stay in review on purpose:
+    # a regenerated schema is where a breaking change for existing users shows up.
+    - "**/go.sum"
+    - "package-lock.json"
+    - "NOTICE"
+    # Exact paths, not "**/*.gen.go": a new *.gen.go file anywhere else is reviewed.
+    - "ec/internal/gen/serverless/client.gen.go"
+    - "ec/internal/gen/serverless/mocks/client.gen.go"
+    - "ec/ecresource/projectresource/mocks.gen.go"
+    - "ec/internal/gen/serverless/spec.json"
+    - "ec/internal/gen/serverless/spec-mod.json"
+    - "ec/internal/gen/serverless/serverless-project-api-dereferenced.yml"
+    - "docs/**"
+    - ".github/workflows/*.lock.yml"
+    - ".github/aw/actions-lock.json"
+skills:
+  # Workflow skills, not review guidance. Exact names (no globs): add new openspec-* skills here.
+  exclude:
+    - existing-entity-requirements
+    - new-entity-requirements
+    - openspec-apply-change
+    - openspec-archive-change
+    - openspec-continue-change
+    - openspec-explore
+    - openspec-implementation-loop
+    - openspec-new-change
+    - openspec-propose
+    - openspec-sync-specs
+    - openspec-verify-change
+    - pr-monitoring-loop
+    - release
