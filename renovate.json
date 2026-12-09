@@ -10,6 +10,9 @@
   ],
   "automerge": true,
   "automergeType": "pr",
+  "labels": [
+    "libra-skip"
+  ],
   "ignorePaths": [
     ".github/workflows/*.lock.yml"
   ],
@@ -47,10 +50,12 @@
         "github.com/hashicorp/terraform-plugin-codegen-framework",
         "go.uber.org/mock"
       ],
-      "automerge": false
+      "automerge": false,
+      "labels": []
     }
   ],
   "major": {
-    "automerge": false
+    "automerge": false,
+    "labels": []
   }
 }
