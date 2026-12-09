@@ -15,6 +15,7 @@
     "phase-specification",
     "phase-coding",
     "verify-openspec",
+    "libra-skip",
     "duplicate-code",
     "semantic-refactor",
     "schema-coverage",

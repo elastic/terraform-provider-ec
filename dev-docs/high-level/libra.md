@@ -3,8 +3,7 @@
 [Libra](https://github.com/elastic/libra) is Elastic's AI code reviewer. In this repository it
 reviews pull requests and posts its findings as review comments, next to the Copilot review
 requested by the "Copilot" ruleset (see [`copilot-ruleset.md`](./copilot-ruleset.md)). Both run
-as a trial; whether to keep one, the other or both is tracked in
-cp-hosted-team#TBD (filled in when the follow-up issue is filed).
+side by side as a trial.
 
 Configuration lives in [`.libra/`](../../.libra/):
 
