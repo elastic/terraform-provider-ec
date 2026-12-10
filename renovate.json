@@ -13,7 +13,6 @@
   "labels": [
     "libra-skip"
   ],
-  "rebaseWhen": "behind-base-branch",
   "ignorePaths": [
     ".github/workflows/*.lock.yml"
   ],
@@ -43,7 +42,7 @@
       ]
     },
     {
-      "description": "Generators whose bump rewrites committed Go source under ec/internal/gen/serverless via renovate-notice.yml; keep a human in the loop instead of automerging. Not automerged, so only rebase on conflict: every rebase is a paid acceptance run",
+      "description": "Generators whose bump rewrites committed Go source under ec/internal/gen/serverless via renovate-notice.yml; keep a human in the loop instead of automerging",
       "groupName": "serverless client generators",
       "matchPackageNames": [
         "github.com/oapi-codegen/oapi-codegen/v2",
@@ -52,13 +51,11 @@
         "go.uber.org/mock"
       ],
       "automerge": false,
-      "rebaseWhen": "conflicted",
       "labels": []
     }
   ],
   "major": {
     "automerge": false,
-    "rebaseWhen": "conflicted",
     "labels": []
   }
 }

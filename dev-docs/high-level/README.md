@@ -16,7 +16,7 @@ They intentionally stay high-level and link to deeper, canonical docs elsewhere 
 - The "Copilot" repository ruleset and Renovate rebasing (what keeps Renovate PRs moving, and what it costs): [`copilot-ruleset.md`](./copilot-ruleset.md)
 - Libra AI code review (which PRs it reviews, what is excluded, how to turn it off): [`libra.md`](./libra.md)
 - The `reproducer-factory` workflow (repro PRs and when their acceptance test runs): [`reproducer-factory.md`](./reproducer-factory.md)
-- Merge queue on `master` (what runs for a queue entry, how to switch it on): [`merge-queue.md`](./merge-queue.md)
+- Merge queue on `master` (what runs for a queue entry, its settings, how to undo it): [`merge-queue.md`](./merge-queue.md)
 
 > Docs for the remaining GitHub Agentic Workflows (the other factory workflows, continuous-quality
 > scanners, the OpenSpec implementation loop, and the `verify-openspec` gate) will be added here as
