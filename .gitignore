@@ -10,6 +10,10 @@ examples/*/*.tfstate.backup
 .apikey
 dist
 .terraform.lock.hcl
+# HCSEC-2026-64: the examples that use HashiCorp providers commit their lock files so
+# validate-examples installs only the reviewed versions and checks their hashes.
+!examples/deployment_ec2_instance/.terraform.lock.hcl
+!examples/deployment_with_init/.terraform.lock.hcl
 node_modules/
 
 # CI sentinel: docs-only acc jobs write this so pre-exit skips make sweep
