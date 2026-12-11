@@ -41,3 +41,5 @@ Changelog: authors add `.changelog/<PR number>.txt` in a commit after the PR is 
 (`PR Changelog Check`) enforces that it exists — do not report a missing changelog file. When the
 file is present, check that its category fits the change: a user-visible fix or feature must not
 be `release-note:none` (format: go-changelog, see `CONTRIBUTING.md`).
+
+This sentence was added by the Libra smoke test (cp-hosted-team#5452) and is not part of the review guidance.
