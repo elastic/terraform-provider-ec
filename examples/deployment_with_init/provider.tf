@@ -6,6 +6,11 @@ terraform {
       source  = "elastic/ec"
       version = "0.15.0"
     }
+
+    null = {
+      source  = "hashicorp/null"
+      version = "3.3.2"
+    }
   }
 }
 

@@ -22,8 +22,22 @@ BASEPATH=$(pwd)
 
 for example in ${EXAMPLES}; do
     cd ${BASEPATH}/${example}
-    terraform init
-    terraform validate
+    # A committed lock file pins HashiCorp providers to reviewed versions and hashes; init still adds
+    # elastic/ec (served from the local mirror, so its hashes differ per build), so restore the
+    # committed file afterwards to keep the work tree clean.
+    lock_backup=""
+    if [ -f .terraform.lock.hcl ]; then
+        lock_backup=$(mktemp)
+        cp .terraform.lock.hcl "${lock_backup}"
+    fi
+    restore_lock() {
+        if [ -n "${lock_backup}" ]; then
+            mv "${lock_backup}" .terraform.lock.hcl
+        fi
+    }
+    terraform init || { restore_lock; exit 1; }
+    terraform validate || { restore_lock; exit 1; }
+    restore_lock
 done
 
 rm -f "${CLI_CONFIG}"
