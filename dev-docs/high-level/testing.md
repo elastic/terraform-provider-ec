@@ -14,8 +14,9 @@ and destroying real deployments and serverless projects. All test wiring lives i
 
 ## Unit tests
 
-- Run: `env -u TF_ACC make unit` (or its alias `env -u TF_ACC make tests`). Agents must unset `TF_ACC`; a plain `make unit`/`make tests` with inherited `TF_ACC=1` executes `ec/acc` against the paid API.
+- Run: `env -u TF_ACC make unittest` (or its alias `env -u TF_ACC make tests`). Agents must unset `TF_ACC`; a plain `make unit`/`make tests` with inherited `TF_ACC=1` executes `ec/acc` against the paid API.
 - No credentials, no network to Elastic Cloud, always safe and fast when `TF_ACC` is unset.
+- Acceptance tests are also safe to run without credentials: they fall back to a local mock of the Elastic Cloud API.
 - Recipe: `go test $(TEST) $(TESTARGS) $(TESTUNITARGS)`, where `TEST ?= ./...` and
   `TESTUNITARGS ?= -timeout 10m -race -cover -coverprofile=reports/c.out`.
 - Tests are co-located with the code as `*_test.go` files throughout `ec/…`.
