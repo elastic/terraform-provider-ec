@@ -263,7 +263,8 @@ const validateScriptPath = path.join(
   repoRoot, '.github/scripts/workflows/reproducer-factory/validate-repro-config.sh');
 
 test('the agent job stages the real Terraform binary where git will not pick it up', () => {
-  assert.match(lock, /uses: hashicorp\/setup-terraform@[0-9a-f]{40} # v\d[^\n]*\n\s+with:\n\s+terraform_wrapper: false\n/);
+  // terraform_version is pinned (HCSEC-2026-64), so no run installs a Terraform nobody reviewed.
+  assert.match(lock, /uses: hashicorp\/setup-terraform@[0-9a-f]{40} # v\d[^\n]*\n\s+with:\n\s+terraform_version: \d+\.\d+\.\d+\n\s+terraform_wrapper: false\n/);
   assert.match(lock, /cp "\$\(command -v terraform\)" "\$GITHUB_WORKSPACE\/bin\/terraform"/);
   // The install is single-sourced in a shared fragment (extract-on-second-use): no workflow or
   // other fragment installs Terraform itself, this workflow imports the fragment, and so does every

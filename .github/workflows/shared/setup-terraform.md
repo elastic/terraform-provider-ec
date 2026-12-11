@@ -16,6 +16,11 @@ steps:
   - name: Setup Terraform CLI
     uses: hashicorp/setup-terraform@v4.0.1
     with:
+      # Pinned (HCSEC-2026-64): without a version, setup-terraform installs the latest release on
+      # every run. Keep in step with TERRAFORM_VERSION in .buildkite/acceptance.sh; Renovate
+      # bumps both (see customManagers in renovate.json).
+      # renovate: datasource=github-releases depName=hashicorp/terraform
+      terraform_version: "1.17.3"
       terraform_wrapper: false
   - name: Stage the Terraform CLI for the agent sandbox
     run: |
