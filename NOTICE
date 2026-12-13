@@ -465,10 +465,10 @@ Contents of probable licence file $GOMODCACHE/github.com/go-openapi/runtime@v0.3
 --------------------------------------------------------------------------------
 
 Dependency : github.com/go-openapi/strfmt
-Version: v0.27.5
+Version: v0.28.0
 Licence type (autodetected): Apache-2.0
 
-Contents of probable licence file $GOMODCACHE/github.com/go-openapi/strfmt@v0.27.5/LICENSE:
+Contents of probable licence file $GOMODCACHE/github.com/go-openapi/strfmt@v0.28.0/LICENSE:
 
 
                                  Apache License
@@ -14021,10 +14021,10 @@ Contents of probable licence file $GOMODCACHE/github.com/go-openapi/testify/enab
 --------------------------------------------------------------------------------
 
 Dependency : github.com/go-openapi/testify/v2
-Version: v2.8.1
+Version: v2.8.2
 Licence type (autodetected): Apache-2.0
 
-Contents of probable licence file $GOMODCACHE/github.com/go-openapi/testify/v2@v2.8.1/LICENSE:
+Contents of probable licence file $GOMODCACHE/github.com/go-openapi/testify/v2@v2.8.2/LICENSE:
 
                                  Apache License
                            Version 2.0, January 2004
