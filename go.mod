@@ -6,7 +6,7 @@ require (
 	github.com/blang/semver/v4 v4.0.0
 	github.com/elastic/cloud-sdk-go v1.25.0
 	github.com/go-openapi/runtime v0.33.6
-	github.com/go-openapi/strfmt v0.27.5
+	github.com/go-openapi/strfmt v0.28.0
 	github.com/hashicorp/go-changelog v0.0.0-20261130121314-87b7c5f844b8
 	github.com/hashicorp/terraform-plugin-codegen-framework v0.4.1
 	github.com/hashicorp/terraform-plugin-codegen-openapi v0.3.0
