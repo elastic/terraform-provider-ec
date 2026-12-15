@@ -17,7 +17,8 @@ They intentionally stay high-level and link to deeper, canonical docs elsewhere 
 - Libra AI code review (which PRs it reviews, what is excluded, how to turn it off): [`libra.md`](./libra.md)
 - The `reproducer-factory` workflow (repro PRs and when their acceptance test runs): [`reproducer-factory.md`](./reproducer-factory.md)
 - Merge queue on `master` (what runs for a queue entry, its settings, how to undo it): [`merge-queue.md`](./merge-queue.md)
+- Agentic workflows (what each is for, how to stop one, how to add a new one): [`agentic-workflows.md`](./agentic-workflows.md)
 
-> Docs for the remaining GitHub Agentic Workflows (the other factory workflows, continuous-quality
+> Docs for the agentic workflows of later phases of the LLM-driven SDLC epic (continuous-quality
 > scanners, the OpenSpec implementation loop, and the `verify-openspec` gate) will be added here as
-> those phases of the LLM-driven SDLC epic land.
+> they land.
