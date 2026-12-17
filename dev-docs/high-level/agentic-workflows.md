@@ -35,9 +35,13 @@ Fastest first.
    # Stop new runs. This does not cancel runs that already started.
    gh workflow disable <id>.lock.yml --repo elastic/terraform-provider-ec
 
-   # List every run that has not finished (in progress, queued or pending).
-   gh run list --repo elastic/terraform-provider-ec --workflow <id>.lock.yml -L 200 \
-     --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'
+   # List every run that has not finished. The status filter runs on the server, so older
+   # unfinished runs are found however many newer runs have completed. Repeat until it prints
+   # nothing.
+   for s in queued in_progress requested waiting pending; do
+     gh run list --repo elastic/terraform-provider-ec --workflow <id>.lock.yml \
+       --status "$s" -L 200 --json databaseId --jq '.[].databaseId'
+   done
 
    # Cancel each id the list printed.
    gh run cancel <run-id> --repo elastic/terraform-provider-ec
