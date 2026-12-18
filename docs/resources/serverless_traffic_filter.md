@@ -50,7 +50,7 @@ resource "ec_serverless_traffic_filter" "example" {
 
 Required:
 
-- `source` (String) Allowed traffic filter source: IP address, CIDR mask, or VPC endpoint ID
+- `source` (String) Allowed traffic filter source: IP address, CIDR mask, VPC endpoint ID, or GCP Private Service Connect connection ID
 
 Optional:
 
