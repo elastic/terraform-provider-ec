@@ -24,7 +24,6 @@ import (
 
 	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless"
 	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless/mocks"
-	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless/resource_serverless_traffic_filter"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -193,7 +192,9 @@ func TestResourceReadyGuard(t *testing.T) {
 
 func TestTypeValidators(t *testing.T) {
 	ctx := context.Background()
-	attribute, ok := resource_serverless_traffic_filter.ServerlessTrafficFilterResourceSchema(ctx).Attributes["type"].(schema.StringAttribute)
+	schemaResp := &resource.SchemaResponse{}
+	New().Schema(ctx, resource.SchemaRequest{}, schemaResp)
+	attribute, ok := schemaResp.Schema.Attributes["type"].(schema.StringAttribute)
 	require.True(t, ok)
 
 	for value, valid := range map[string]bool{

@@ -24,9 +24,12 @@ import (
 	"github.com/elastic/terraform-provider-ec/ec/internal"
 	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless"
 	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless/resource_serverless_traffic_filter"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 )
 
 // Ensure provider defined types fully satisfy framework interfaces
@@ -51,9 +54,28 @@ func (r *Resource) Metadata(ctx context.Context, request resource.MetadataReques
 func (r *Resource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	generatedSchema := resource_serverless_traffic_filter.ServerlessTrafficFilterResourceSchema(ctx)
 
-	// Use generated schema as-is since rules is already a list attribute
-	resp.Schema = generatedSchema
+	allowPSCEndpoint(generatedSchema.Attributes)
 
+	resp.Schema = generatedSchema
+}
+
+// allowPSCEndpoint adds the GCP Private Service Connect filter type, which the
+// generated schema predates.
+func allowPSCEndpoint(attributes map[string]schema.Attribute) {
+	const sourceDescription = "Allowed traffic filter source: IP address, CIDR mask, VPC endpoint ID, or GCP Private Service Connect connection ID"
+
+	filterType := attributes["type"].(schema.StringAttribute)
+	filterType.Validators = []validator.String{
+		stringvalidator.OneOf("ip", "vpce", "psc_endpoint"),
+		stringvalidator.LengthBetween(1, 32),
+	}
+	attributes["type"] = filterType
+
+	rules := attributes["rules"].(schema.ListNestedAttribute)
+	source := rules.NestedObject.Attributes["source"].(schema.StringAttribute)
+	source.Description = sourceDescription
+	source.MarkdownDescription = sourceDescription
+	rules.NestedObject.Attributes["source"] = source
 }
 
 func (r *Resource) Configure(ctx context.Context, request resource.ConfigureRequest, response *resource.ConfigureResponse) {

@@ -92,8 +92,8 @@ func ServerlessTrafficFilterResourceSchema(ctx context.Context) schema.Schema {
 						},
 						"source": schema.StringAttribute{
 							Required:            true,
-							Description:         "Allowed traffic filter source: IP address, CIDR mask, VPC endpoint ID, or GCP Private Service Connect connection ID",
-							MarkdownDescription: "Allowed traffic filter source: IP address, CIDR mask, VPC endpoint ID, or GCP Private Service Connect connection ID",
+							Description:         "Allowed traffic filter source: IP address, CIDR mask, or VPC endpoint ID",
+							MarkdownDescription: "Allowed traffic filter source: IP address, CIDR mask, or VPC endpoint ID",
 						},
 					},
 					CustomType: RulesType{
@@ -118,7 +118,6 @@ func ServerlessTrafficFilterResourceSchema(ctx context.Context) schema.Schema {
 					stringvalidator.OneOf(
 						"ip",
 						"vpce",
-						"psc_endpoint",
 					),
 					stringvalidator.LengthBetween(1, 32),
 				},
