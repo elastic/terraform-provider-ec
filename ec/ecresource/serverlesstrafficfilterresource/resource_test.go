@@ -24,9 +24,13 @@ import (
 
 	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless"
 	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless/mocks"
+	"github.com/elastic/terraform-provider-ec/ec/internal/gen/serverless/resource_serverless_traffic_filter"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -185,4 +189,24 @@ func TestResourceReadyGuard(t *testing.T) {
 	assert.False(t, r.ready(&diags))
 	assert.True(t, diags.HasError())
 	assert.Contains(t, diags[0].Summary(), "Unconfigured API Client")
+}
+
+func TestTypeValidators(t *testing.T) {
+	ctx := context.Background()
+	attribute, ok := resource_serverless_traffic_filter.ServerlessTrafficFilterResourceSchema(ctx).Attributes["type"].(schema.StringAttribute)
+	require.True(t, ok)
+
+	for value, valid := range map[string]bool{
+		"ip":               true,
+		"vpce":             true,
+		"psc_endpoint":     true,
+		"private_endpoint": false, // needs rule attributes the resource does not have
+		"other":            false,
+	} {
+		response := &validator.StringResponse{}
+		for _, v := range attribute.Validators {
+			v.ValidateString(ctx, validator.StringRequest{ConfigValue: types.StringValue(value)}, response)
+		}
+		assert.Equal(t, valid, !response.Diagnostics.HasError(), value)
+	}
 }
