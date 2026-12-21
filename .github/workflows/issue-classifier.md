@@ -2,6 +2,7 @@
 name: Issue Classifier
 description: >-
   Classifies new and untriaged issues into one of four categories and applies routing labels.
+timeout-minutes: 20
 on:
   # Default gh-aw roles are admin/maintainer/write, which skips issues opened
   # by external reporters. Any authenticated user may open an issue; writes stay

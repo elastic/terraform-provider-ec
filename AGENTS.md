@@ -19,6 +19,7 @@ and related resources through the Elastic Cloud API.
 - OpenSpec authoring (Purpose / SHALL-MUST / Scenarios): [`openspec-requirements.md`](./dev-docs/high-level/openspec-requirements.md)
 - OpenSpec change loop (explore / propose / apply / loop / verify / sync / archive): [`openspec-workflows.md`](./dev-docs/high-level/openspec-workflows.md)
 - The `reproducer-factory` workflow (repro PRs and when their acceptance test runs): [`reproducer-factory.md`](./dev-docs/high-level/reproducer-factory.md)
+- Agentic workflows (what each is for, how to stop one, how to add a new one): [`agentic-workflows.md`](./dev-docs/high-level/agentic-workflows.md)
 
 ## Testing note — acceptance tests hit the real, paid Elastic Cloud API
 
