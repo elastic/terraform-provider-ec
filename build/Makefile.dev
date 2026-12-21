@@ -11,8 +11,13 @@ vendor:
 
 ## Updates the NOTICE file with license information for all dependencies.
 .PHONY: notice
+# The licence detector skips modules whose source is not in the module cache, and it shortens only
+# paths under the default cache ($GOPATH/pkg/mod). Download every module in the graph first and
+# rewrite a non-default cache path, so NOTICE is the same whatever the cache holds or where it is.
 notice:
+	@ go list -m -f '{{if not .Main}}{{.Path}}@{{.Version}}{{end}}' all | xargs go mod download
 	@ go list -m -json all | go tool go-licence-detector -noticeOut=NOTICE -noticeTemplate build/NOTICE.tmpl -includeIndirect -rules build/notice_rules.json -overrides build/notice_overrides.ndjson
+	@ sed "s|$$(go env GOMODCACHE)|\$$GOMODCACHE|g" NOTICE > NOTICE.tmp && mv NOTICE.tmp NOTICE
 
 ## Removes the versioned cloud-sdk-go and uses the local copy (assumed to be in ../cloud-sdk-go).
 .PHONY: fake-sdk
