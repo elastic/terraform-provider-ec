@@ -22,6 +22,9 @@ Elastic maintainers: operational procedures are in the internal runbook,
 | `change-factory-issue` | An OpenSpec change proposal for the issue | `change-factory` label, or a `/change-factory` comment | [`change-factory-issue.md`](../../.github/workflows/change-factory-issue.md) |
 | `code-factory-issue` | An implementation pull request for the issue | `code-factory` label | [`code-factory-issue.md`](../../.github/workflows/code-factory-issue.md) |
 
+The "How a maintainer starts it" column gives the usual start, not every trigger. Each workflow's
+source defines all of them.
+
 ## Stopping a workflow
 
 Fastest first.
