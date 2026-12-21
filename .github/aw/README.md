@@ -12,6 +12,9 @@ any of those float on a mutable tag or reach an un-vetted host, a supply-chain c
 data-exfiltration path opens across the fleet. This policy pins every dependency to an immutable
 digest and constrains each workflow to a minimal allowlist.
 
+See also [`dev-docs/high-level/agentic-workflows.md`](../../dev-docs/high-level/agentic-workflows.md):
+what each agentic workflow is for, how to stop one, and the steps for adding a new one.
+
 > **gh-aw version is pinned to `v0.92.0`** in
 > [`.github/workflows/workflows.yml`](../workflows/workflows.yml) (`gh extension install
 > githubnext/gh-aw --pin v0.92.0`). Every pin below corresponds to that compiler version. On a gh-aw

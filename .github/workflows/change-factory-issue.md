@@ -271,6 +271,12 @@ steps:
     with:
       name: change-factory-issue-context
       path: /tmp/change-factory-context/
+# Same as research-factory-issue / reproducer-factory-issue
+concurrency:
+  group: change-factory-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+  queue: max
+  job-discriminator: ${{ github.event.issue.number }}
 if: >-
   needs.pre_activation.outputs.event_eligible == 'true' &&
   needs.pre_activation.outputs.actor_trusted == 'true' &&
