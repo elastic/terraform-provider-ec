@@ -643,16 +643,19 @@ issue. You write no code and open no pull request.
 The issue body, the comment history and the prior research comment are bounded on the way in, so a
 payload can arrive cut — because it was very large (usually non-ASCII), or because it contained an
 unterminated HTML comment opener (`<!` immediately followed by `--`), which the sanitiser would
-otherwise follow to the end of the file. A cut is always marked, never silent:
+otherwise follow to the end of the file. A cut is always marked, never silent. The comment history
+keeps the **newest** comments; markers about omitted comments appear at the **top** of
+`issue_comments.md`.
 
 | Marker | Meaning |
 |---|---|
 | `[... truncated: payload exceeded the environment-variable byte budget]` | the whole file hit the byte budget |
 | `[... truncated: the rest followed an unterminated HTML comment]` | the file was cut at a stray HTML comment opener |
-| `[... this comment was truncated for context budget]` | one comment hit the budget |
+| `[... this comment was truncated for context budget]` | the newest comment alone was over the budget |
 | `[... this comment was cut at an unterminated HTML comment]` | one comment contained a stray HTML comment opener |
-| `[... a comment above was truncated for context budget]` / `[... N more comments truncated for context budget]` | the history hit the budget |
-| `[... comment history truncated at 200 comments]` | there were simply too many |
+| `[... N earlier comments omitted for context budget]` | the history hit the budget; the newest comments are kept whole, earlier ones are missing |
+| `[... the comment below was truncated for context budget]` | the newest comment alone was over the budget; only its beginning is shown |
+| `[... earlier comments omitted: only the newest 200 comments were kept]` | there were simply too many |
 
 Read a marker as "there was more here". **Do not fetch the original issue, its comments, or the
 prior research comment** with `gh` or any other tool: these three files are the complete input for

@@ -10,6 +10,7 @@ const require = createRequire(import.meta.url);
 const extractResearchComment = require('./extract-research-comment.js');
 const sanitizeContext = require('./sanitize-context.js');
 const { RESEARCH_COMMENT_MARKER } = require('../intake/research-factory-constants.js');
+const { COMMENT_COUNT_CAP_NOTICE } = require('../factory-issue-comments.js');
 
 const FACTORY_NAME = 'change-factory';
 const CONTEXT_DIR = `/tmp/${FACTORY_NAME}-context`;
@@ -262,7 +263,7 @@ describe('extract-research-comment', { concurrency: false }, () => {
     const { outputs } = await run({
       staged: { comments: [{ author: 'alice', createdAt: '2026-01-01T00:00:00Z', body: 'hi' }], truncated: true },
     });
-    assert.match(outputs.human_comments, /\[\.\.\. comment history truncated at 200 comments\]/);
+    assert.ok(outputs.human_comments.includes(COMMENT_COUNT_CAP_NOTICE));
   });
 
   test('bad JSON at the path yields an empty result instead of a throw', async () => {

@@ -14,8 +14,7 @@
 const { getFactoryName } = require('./_factory-context.js');
 const { findResearchComment } = require('../sanitize-context.js');
 const { RESEARCH_COMMENT_MARKER } = require('../intake/research-factory-constants.js');
-
-const MAX_COMMENTS = 200;
+const { MAX_FACTORY_COMMENTS: MAX_COMMENTS } = require('../factory-issue-comments.js');
 
 module.exports = async function ({ github, context, core }) {
 
