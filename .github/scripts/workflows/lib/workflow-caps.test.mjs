@@ -45,9 +45,14 @@ function missingCaps(text) {
   const start = lines.findIndex((l) => /^concurrency:/.test(l));
   let hasGroup = false;
   if (start !== -1) {
-    // `concurrency: <group>` is GitHub's short form: the value is the group. A `{…}` flow map is not.
+    // `concurrency: <group>` is GitHub's short form: the value is the group. A `{…}` flow mapping
+    // on the same line needs a non-empty `group` key.
+    const flow = /^concurrency:\s*\{(.*?)\}\s*(#.*)?$/.exec(lines[start]);
     const inline = /^concurrency:\s*([^#\s{].*)$/.exec(lines[start]);
-    if (inline) {
+    if (flow) {
+      const group = /(?:^|,)\s*["']?group["']?\s*:\s*([^,]*)/.exec(flow[1]);
+      hasGroup = group !== null && !isEmpty(group[1].trim());
+    } else if (inline) {
       hasGroup = !isEmpty(inline[1]);
     } else {
       let childIndent = null; // `group` counts only as a direct child of `concurrency`
@@ -91,6 +96,9 @@ test('parser accepts both caps, in block and short form', () => {
   assert.deepEqual(missingCaps(fm('# comment\ntimeout-minutes: 1 # why\nname: x\nconcurrency: g')), []);
   assert.deepEqual(missingCaps(fm('timeout-minutes: ${{ inputs.t }}\nconcurrency:\n  "group": g')), []);
   assert.deepEqual(missingCaps(`\uFEFF--- \r\ntimeout-minutes: 1\r\nconcurrency: g\r\n---\r\n`), []);
+  assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: {group: g, x: y}')), []);
+  assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: {group: ${{ inputs.g }}}')), []);
+  assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: { x: y, "group": g } # c')), []);
 });
 
 test('parser reports a missing or empty timeout-minutes', () => {
@@ -113,6 +121,9 @@ test('parser reports a missing concurrency or a concurrency without a group', ()
     ['concurrency.group'],
   );
   assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: {x: y}')), ['concurrency.group']);
+  assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: {xgroup: g}')), ['concurrency.group']);
+  assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: {group: "", x: y}')), ['concurrency.group']);
+  assert.deepEqual(missingCaps(fm('timeout-minutes: 1\nconcurrency: {group: ""} # }')), ['concurrency.group']);
   for (const empty of ['""', "''", '~', 'null', '"" # c']) {
     assert.deepEqual(missingCaps(fm(`timeout-minutes: 1\nconcurrency: ${empty}`)), ['concurrency.group'], empty);
     assert.deepEqual(missingCaps(fm(`timeout-minutes: 1\nconcurrency:\n  group: ${empty}`)), ['concurrency.group'], empty);
