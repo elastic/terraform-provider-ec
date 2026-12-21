@@ -51,8 +51,9 @@ Opening the pull request starts a Buildkite build, but that build runs nothing.
 
 The acceptance pipeline gets builds from two sources:
 
-- **Buildkite's GitHub webhook** builds every pull request branch of this repository on open and on
-  push, whoever the author is. A repro pull request is built this way within seconds of opening.
+- **Buildkite's GitHub webhook** builds every pull request branch of this repository on open, on
+  push and when the pull request's base branch is changed, whoever the author is. A repro pull
+  request is built this way within seconds of opening.
 - **Elastic's PR bot** ([`.buildkite/pull-requests.json`](../../.buildkite/pull-requests.json))
   creates a build for an author with standing, for a push by a person with standing, and for
   anyone with standing who comments `buildkite test this`.
@@ -88,7 +89,8 @@ Two things keep this true:
 **A push does not count as asking.** When anyone pushes to the repro branch, which includes clicking
 **Update branch**, the builds that push starts are refused like the one at opening, and the check
 goes red again. Only a comment runs anything, and after every push a new comment is needed. This
-also applies to someone pushing a fix to the branch: comment to run the suite on it.
+also applies to someone pushing a fix to the branch: comment to run the suite on it. Changing the
+pull request's base branch starts a build too, and it is refused the same way.
 
 A build started by a `buildkite test this` comment has been observed on a bot-authored pull request
 from a branch of this repository (Buildkite build 3475): the PR bot creates it, with source `api`,
