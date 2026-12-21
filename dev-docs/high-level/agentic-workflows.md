@@ -67,6 +67,7 @@ gh workflow enable <id>.lock.yml --repo elastic/terraform-provider-ec
 
 ## Adding a new agentic workflow
 
-1. Set explicit `timeout-minutes` and `concurrency`. Every workflow sets both.
+1. Set explicit `timeout-minutes` and `concurrency`. Every workflow sets both, and
+   `make workflow-test` fails if one is missing.
 2. Add a row to the table above and update the internal operator runbook. Then run
    `make workflow-generate` and `make workflow-test`, and commit the regenerated lock.
