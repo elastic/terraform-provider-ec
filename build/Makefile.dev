@@ -19,11 +19,12 @@ vendor:
 #     local (directory) replacement is skipped;
 #  2. run the detector binary directly (located with `go tool -n`, which, like every go command,
 #     needs the real GOPATH) with a GOPATH that matches nothing, so it writes only absolute paths;
-#  3. replace each "<cache path>/" literally (not as a regular expression) with "$GOMODCACHE/".
+#  3. replace each "<cache path>/" literally (not as a regular expression) with "$GOMODCACHE/",
+#     after cleaning the cache path as Go does (build/notice-gomodcache.awk).
 notice:
 	@ go list -m -f '{{if not .Main}}{{with .Replace}}{{if .Version}}{{.Path}}@{{.Version}}{{end}}{{else}}{{.Path}}@{{.Version}}{{end}}{{end}}' all | xargs go mod download
 	@ go list -m -json all | GOPATH=/nonexistent "$$(go tool -n go-licence-detector)" -noticeOut=NOTICE -noticeTemplate build/NOTICE.tmpl -includeIndirect -rules build/notice_rules.json -overrides build/notice_overrides.ndjson
-	@ GOMODCACHE_DIR="$$(go env GOMODCACHE)" awk 'BEGIN { p = ENVIRON["GOMODCACHE_DIR"]; gsub(/\/\/+/, "/", p); sub(/\/+$$/, "", p); if (p != "") p = p "/" } { s = $$0; o = ""; while (p != "" && (i = index(s, p)) > 0) { o = o substr(s, 1, i - 1) "$$GOMODCACHE/"; s = substr(s, i + length(p)) } print o s }' NOTICE > NOTICE.tmp && mv NOTICE.tmp NOTICE
+	@ GOMODCACHE_DIR="$$(go env GOMODCACHE)" awk -f build/notice-gomodcache.awk NOTICE > NOTICE.tmp && mv NOTICE.tmp NOTICE
 
 ## Removes the versioned cloud-sdk-go and uses the local copy (assumed to be in ../cloud-sdk-go).
 .PHONY: fake-sdk
