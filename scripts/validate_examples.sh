@@ -58,18 +58,12 @@ reader_supplied() {
     esac
 }
 
-# A delta example shows one variation on a sibling example and references what that
-# example declares, so it is validated together with it.
-companion_dir() {
-    case "$1" in
-        examples/resources/ec_deployment/with-o11y) echo "examples/resources/ec_deployment/basic" ;;
-    esac
-}
-
 # Examples that cannot be validated even with their supporting files, with the
 # reason. An explicit list, printed at run time, so nothing is skipped silently.
 exclusion_reason() {
     case "$1" in
+        examples/resources/ec_deployment/with-o11y)
+            echo "it is a delta on examples/resources/ec_deployment/basic and shares that example's ec_stack data source, so the two cannot be validated as one configuration" ;;
         examples/resources/ec_deployment_extension/with-file)
             echo "it hashes /path/to/plugin.zip, an absolute placeholder the reader replaces with their own bundle" ;;
     esac
@@ -104,14 +98,6 @@ validate_unit() {
         done
         [ "${keep}" -eq 1 ] || rm -f "${tf}"
     done
-    # A delta example references what a sibling example declares, so that sibling
-    # comes along. It is renamed so it cannot collide with the unit's own files.
-    if [ -n "${COMPANION:-}" ]; then
-        for entry in "${BASEPATH}/${COMPANION}"/*.tf; do
-            [ -e "${entry}" ] || continue
-            cp "${entry}" "${unit}/_companion_$(basename "${entry}")"
-        done
-    fi
     if [ -f "${BASEPATH}/${dir}/.terraform.lock.hcl" ]; then
         cp "${BASEPATH}/${dir}/.terraform.lock.hcl" "${unit}/.terraform.lock.hcl"
     fi
@@ -144,7 +130,6 @@ validate_unit() {
 
 validate_example() {
     local dir="$1"
-    COMPANION="$(companion_dir "${dir}")"
     local files=()
     local f
     for f in "${dir}"/*.tf; do
