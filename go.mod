@@ -5,7 +5,7 @@ go 1.26.1
 require (
 	github.com/blang/semver/v4 v4.0.0
 	github.com/elastic/cloud-sdk-go v1.25.0
-	github.com/go-openapi/runtime v0.35.0
+	github.com/go-openapi/runtime v0.35.1
 	github.com/go-openapi/strfmt v0.28.2
 	github.com/hashicorp/go-changelog v0.0.0-20261130121314-87b7c5f844b8
 	github.com/hashicorp/terraform-plugin-codegen-framework v0.4.1
@@ -70,7 +70,7 @@ require (
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
 	github.com/go-openapi/loads v0.27.0 // indirect
-	github.com/go-openapi/runtime/server-middleware v0.35.0 // indirect
+	github.com/go-openapi/runtime/server-middleware v0.35.1 // indirect
 	github.com/go-openapi/spec v1.0.4 // indirect
 	github.com/go-openapi/swag v0.25.4 // indirect
 	github.com/go-openapi/swag/cmdutils v0.25.4 // indirect
