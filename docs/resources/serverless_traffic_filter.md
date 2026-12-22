@@ -19,10 +19,10 @@ resource "ec_serverless_traffic_filter" "example" {
 
   include_by_default = false
 
-  rules {
+  rules = [{
     source      = "203.0.113.0/24"
     description = "Office egress"
-  }
+  }]
 }
 ```
 
