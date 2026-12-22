@@ -61,7 +61,7 @@ resource "ec_deployment_traffic_filter" "example" {
 
 ```terraform
 locals {
-  region = azure-australiaeast
+  region = "azure-australiaeast"
 }
 
 data "ec_stack" "latest" {
@@ -109,7 +109,7 @@ resource "ec_deployment_traffic_filter" "azure" {
 
 ```terraform
 locals {
-  region = asia-east1
+  region = "asia-east1"
 }
 
 data "ec_stack" "latest" {
