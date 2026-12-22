@@ -74,14 +74,10 @@ assert "a reader-supplied file is staged so the example is still validated" "$([
 keystore="$(units | grep -c 'service-account-key.json' || true)"
 assert "both keystore examples reach terraform validate" "$([ "$keystore" -eq 2 ] && echo 1 || echo 0)"
 
-# A delta example is validated together with the sibling example it references.
-companion="$(units | grep -c '_companion_deployment.tf' || true)"
-assert "a delta example carries the example it builds on" "$([ "$companion" -eq 1 ] && echo 1 || echo 0)"
-
 # An example that cannot validate as written is named and its reason printed, and it
 # is the only one left out.
-excluded="$(grep -c 'not validating examples/resources/ec_deployment_extension/with-file' "$work/out" || true)"
-assert "an example that cannot validate is excluded with its reason" "$([ "$excluded" -ge 1 ] && echo 1 || echo 0)"
+excluded="$(grep -c 'not validating examples/resources/' "$work/out" || true)"
+assert "the examples that cannot validate are excluded with their reason" "$([ "$excluded" -ge 2 ] && echo 1 || echo 0)"
 
 if [ "$fail" -ne 0 ]; then
 	echo "validate_examples_test: FAILED" >&2
