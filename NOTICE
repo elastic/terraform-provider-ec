@@ -253,10 +253,10 @@ Contents of probable licence file $GOMODCACHE/github.com/elastic/cloud-sdk-go@v1
 --------------------------------------------------------------------------------
 
 Dependency : github.com/go-openapi/runtime
-Version: v0.35.1
+Version: v0.36.0
 Licence type (autodetected): Apache-2.0
 
-Contents of probable licence file $GOMODCACHE/github.com/go-openapi/runtime@v0.35.1/LICENSE:
+Contents of probable licence file $GOMODCACHE/github.com/go-openapi/runtime@v0.36.0/LICENSE:
 
 
                                  Apache License
@@ -10840,10 +10840,10 @@ Contents of probable licence file $GOMODCACHE/github.com/go-openapi/loads@v0.27.
 --------------------------------------------------------------------------------
 
 Dependency : github.com/go-openapi/runtime/server-middleware
-Version: v0.35.1
+Version: v0.36.0
 Licence type (autodetected): Apache-2.0
 
-Contents of probable licence file $GOMODCACHE/github.com/go-openapi/runtime/server-middleware@v0.35.1/LICENSE:
+Contents of probable licence file $GOMODCACHE/github.com/go-openapi/runtime/server-middleware@v0.36.0/LICENSE:
 
 
                                  Apache License
