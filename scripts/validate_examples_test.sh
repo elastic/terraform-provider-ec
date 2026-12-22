@@ -35,7 +35,7 @@ assert() {
 
 units() { grep '^validate ' "$log" || true; }
 
-TF_LOG="$log" PATH="$work/bin:$PATH" "$script" >/dev/null 2>&1
+TF_LOG="$log" PATH="$work/bin:$PATH" "$script" >"$work/out" 2>&1
 assert "the script runs to completion" "$([ -s "$log" ] && echo 1 || echo 0)"
 
 listed="$(cd "$root" && "$script" --list 2>/dev/null | wc -l)"
@@ -59,6 +59,16 @@ for alt in resource-azure.tf resource-gcs.tf resource-s3.tf; do
 done
 both="$(units | grep -c 'resource-azure.tf.*resource-s3.tf' || true)"
 assert "no unit holds two snapshot repository alternatives" "$([ "$both" -eq 0 ] && echo 1 || echo 0)"
+
+# Supporting assets travel with the unit: examples read es.yaml, es_config.sh and
+# files/content.json, and file() is resolved at validation time.
+assets="$(units | grep -c 'es.yaml' || true)"
+assert "a unit carries the assets its configuration reads" "$([ "$assets" -ge 1 ] && echo 1 || echo 0)"
+
+# An example that reads a file the reader has to provide is skipped, with the
+# reason printed, rather than failed.
+skips="$(grep -c 'skipping examples/resources/ec_deployment_elasticsearch_keystore' "$work/out" || true)"
+assert "an example that needs a reader-supplied file is skipped" "$([ "$skips" -ge 2 ] && echo 1 || echo 0)"
 
 if [ "$fail" -ne 0 ]; then
 	echo "validate_examples_test: FAILED" >&2
