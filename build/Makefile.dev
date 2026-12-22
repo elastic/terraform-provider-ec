@@ -19,8 +19,8 @@ vendor:
 #     local (directory) replacement is skipped;
 #  2. run the detector binary directly (located with `go tool -n`, which, like every go command,
 #     needs the real GOPATH) with a GOPATH that matches nothing, so it writes only absolute paths;
-#  3. replace each "<cache path>/" literally (not as a regular expression) with "$GOMODCACHE/",
-#     after cleaning the cache path as Go does (build/notice-gomodcache.awk).
+#  3. in each licence-file line, replace "<cache path>/" literally (not as a regular expression)
+#     with "$GOMODCACHE/", after cleaning it as Go does (build/notice-gomodcache.awk).
 notice:
 	@ go list -m -f '{{if not .Main}}{{with .Replace}}{{if .Version}}{{.Path}}@{{.Version}}{{end}}{{else}}{{.Path}}@{{.Version}}{{end}}{{end}}' all | xargs go mod download
 	@ go list -m -json all | GOPATH=/nonexistent "$$(go tool -n go-licence-detector)" -noticeOut=NOTICE -noticeTemplate build/NOTICE.tmpl -includeIndirect -rules build/notice_rules.json -overrides build/notice_overrides.ndjson

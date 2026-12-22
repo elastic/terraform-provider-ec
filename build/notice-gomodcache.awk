@@ -1,4 +1,8 @@
-# Replaces each "<module cache path>/" in the input with "$GOMODCACHE/", as literal strings.
+# Rewrites the module cache path in the licence-file lines of NOTICE to "$GOMODCACHE/".
+#
+# Only a line that starts with "Contents of probable licence file <cache path>/" is changed, and only
+# that prefix, as a literal string: the licence texts themselves are never touched. The label is the
+# one go-licence-detector writes; if it ever changes, paths stay absolute and the NOTICE check fails.
 #
 # The cache path comes from the GOMODCACHE_DIR environment variable (ENVIRON does no escape
 # processing). It is cleaned lexically first, as Go cleans the module paths it reports: empty and
@@ -13,17 +17,14 @@ BEGIN {
 		if (elem[i] == "..") { if (depth > 0) depth--; continue }
 		kept[++depth] = elem[i]
 	}
-	prefix = ""
-	for (i = 1; i <= depth; i++) prefix = prefix "/" kept[i]
-	if (prefix != "") prefix = prefix "/"
+	cache = ""
+	for (i = 1; i <= depth; i++) cache = cache "/" kept[i]
+	label = "Contents of probable licence file "
+	prefix = (cache == "") ? "" : label cache "/"
 }
 
-{
-	rest = $0
-	out = ""
-	while (prefix != "" && (pos = index(rest, prefix)) > 0) {
-		out = out substr(rest, 1, pos - 1) "$GOMODCACHE/"
-		rest = substr(rest, pos + length(prefix))
-	}
-	print out rest
+prefix != "" && substr($0, 1, length(prefix)) == prefix {
+	$0 = label "$GOMODCACHE/" substr($0, length(prefix) + 1)
 }
+
+{ print }
