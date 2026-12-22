@@ -14,10 +14,13 @@ vendor:
 # The licence detector skips modules whose source is not in the module cache, and it shortens only
 # paths under the default cache ($GOPATH/pkg/mod). Download every module in the graph first and
 # rewrite a non-default cache path, so NOTICE is the same whatever the cache holds or where it is.
+# A replaced module is downloaded as its replacement (path@version); a local (directory) replacement
+# is skipped. The rewrite replaces each "<cache path>/" literally (not as a regular expression) with
+# "$GOMODCACHE/".
 notice:
-	@ go list -m -f '{{if not .Main}}{{.Path}}@{{.Version}}{{end}}' all | xargs go mod download
+	@ go list -m -f '{{if not .Main}}{{with .Replace}}{{if .Version}}{{.Path}}@{{.Version}}{{end}}{{else}}{{.Path}}@{{.Version}}{{end}}{{end}}' all | xargs go mod download
 	@ go list -m -json all | go tool go-licence-detector -noticeOut=NOTICE -noticeTemplate build/NOTICE.tmpl -includeIndirect -rules build/notice_rules.json -overrides build/notice_overrides.ndjson
-	@ sed "s|$$(go env GOMODCACHE)|\$$GOMODCACHE|g" NOTICE > NOTICE.tmp && mv NOTICE.tmp NOTICE
+	@ GOMODCACHE_DIR="$$(go env GOMODCACHE)" awk 'BEGIN { p = ENVIRON["GOMODCACHE_DIR"]; sub(/\/+$$/, "", p); if (p != "") p = p "/" } { s = $$0; o = ""; while (p != "" && (i = index(s, p)) > 0) { o = o substr(s, 1, i - 1) "$$GOMODCACHE/"; s = substr(s, i + length(p)) } print o s }' NOTICE > NOTICE.tmp && mv NOTICE.tmp NOTICE
 
 ## Removes the versioned cloud-sdk-go and uses the local copy (assumed to be in ../cloud-sdk-go).
 .PHONY: fake-sdk
