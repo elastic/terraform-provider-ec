@@ -17,7 +17,19 @@ provider_installation {
 EOF
 export TF_CLI_CONFIG_FILE="${CLI_CONFIG}"
 
-EXAMPLES=$(find examples -maxdepth 1 -type d | grep "/")
+# Every directory under examples/ that holds Terraform files. The per-entity
+# examples live one level below examples/resources and examples/data-sources, so
+# walking only the top level left them out of the validation.
+list_examples() {
+    find examples -name '*.tf' -type f -exec dirname {} \; | sort -u
+}
+
+if [ "${1:-}" = "--list" ]; then
+    list_examples
+    exit 0
+fi
+
+EXAMPLES=$(list_examples)
 BASEPATH=$(pwd)
 
 for example in ${EXAMPLES}; do
