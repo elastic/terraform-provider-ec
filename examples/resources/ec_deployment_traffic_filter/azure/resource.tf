@@ -1,5 +1,5 @@
 locals {
-  region = azure-australiaeast
+  region = "azure-australiaeast"
 }
 
 data "ec_stack" "latest" {
