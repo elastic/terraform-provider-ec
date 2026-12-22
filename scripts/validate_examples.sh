@@ -50,6 +50,31 @@ resource_keys() {
     sed -n 's/^resource "\([^"]*\)" "\([^"]*\)".*/\1.\2/p' "$1"
 }
 
+# Files an example expects the reader to supply. Staging an empty fixture keeps the
+# example inside the gate instead of turning it into a silent pass.
+reader_supplied() {
+    case "$1" in
+        service-account-key.json) echo "service account key the reader downloads from Elastic Cloud" ;;
+    esac
+}
+
+# A delta example shows one variation on a sibling example and references what that
+# example declares, so it is validated together with it.
+companion_dir() {
+    case "$1" in
+        examples/resources/ec_deployment/with-o11y) echo "examples/resources/ec_deployment/basic" ;;
+    esac
+}
+
+# Examples that cannot be validated even with their supporting files, with the
+# reason. An explicit list, printed at run time, so nothing is skipped silently.
+exclusion_reason() {
+    case "$1" in
+        examples/resources/ec_deployment_extension/with-file)
+            echo "it hashes /path/to/plugin.zip, an absolute placeholder the reader replaces with their own bundle" ;;
+    esac
+}
+
 # validate_unit <example dir> <file>...
 # Copies the files into a scratch directory, adds a provider requirement when the
 # unit has none, and runs init and validate there. A committed lock file is copied
@@ -79,6 +104,14 @@ validate_unit() {
         done
         [ "${keep}" -eq 1 ] || rm -f "${tf}"
     done
+    # A delta example references what a sibling example declares, so that sibling
+    # comes along. It is renamed so it cannot collide with the unit's own files.
+    if [ -n "${COMPANION:-}" ]; then
+        for entry in "${BASEPATH}/${COMPANION}"/*.tf; do
+            [ -e "${entry}" ] || continue
+            cp "${entry}" "${unit}/_companion_$(basename "${entry}")"
+        done
+    fi
     if [ -f "${BASEPATH}/${dir}/.terraform.lock.hcl" ]; then
         cp "${BASEPATH}/${dir}/.terraform.lock.hcl" "${unit}/.terraform.lock.hcl"
     fi
@@ -86,27 +119,32 @@ validate_unit() {
     if ! grep -qs 'required_providers' "${unit}"/*.tf; then
         cp "${PROVIDER_TF}" "${unit}/_provider.tf"
     fi
-    # A few examples read a file the reader is meant to provide, such as the
-    # service account key of the keystore examples. Terraform resolves file() at
-    # validation time, so a missing asset is a skip with the reason printed rather
-    # than a failure of the example itself.
-    local ref missing=""
+    # Terraform resolves file(), templatefile() and the file hashes during
+    # validation, so every asset an example reads has to be present. The few files an
+    # example leaves to the reader are staged as scratch fixtures inside the unit,
+    # which keeps the example validated; any other missing asset is an error rather
+    # than a silent pass.
+    local ref base
     while IFS= read -r ref; do
         [ -n "${ref}" ] || continue
-        if [ ! -e "${unit}/${ref}" ]; then
-            missing="${ref}"
+        [ -e "${unit}/${ref}" ] && continue
+        base="$(basename "${ref}")"
+        if [ -n "$(reader_supplied "${base}")" ]; then
+            mkdir -p "$(dirname "${unit}/${ref}")"
+            printf '{}\n' > "${unit}/${ref}"
+            echo "staged a scratch ${ref} for ${dir}: the example leaves it to the reader"
+        else
+            echo "error: ${dir} reads ${ref}, which the repository does not hold" >&2
+            rm -rf "${unit}"
+            return 1
         fi
-    done < <(sed -n 's/.*\(templatefile\|file\)("\([^"]*\)".*/\2/p' "${unit}"/*.tf | sort -u)
-    if [ -n "${missing}" ]; then
-        echo "skipping ${dir}: it reads ${missing}, which the example leaves to the reader"
-        rm -rf "${unit}"
-        return
-    fi
+    done < <(sed -n 's/.*\(templatefile\|filebase64sha256\|filebase64\|filemd5\|file\)("\([^"]*\)".*/\2/p' "${unit}"/*.tf | sort -u)
     ( cd "${unit}" && terraform init -backend=false && terraform validate )
 }
 
 validate_example() {
     local dir="$1"
+    COMPANION="$(companion_dir "${dir}")"
     local files=()
     local f
     for f in "${dir}"/*.tf; do
@@ -174,5 +212,10 @@ if [ "${1:-}" = "--list" ]; then
 fi
 
 for example in $(list_examples); do
+    reason="$(exclusion_reason "${example}")"
+    if [ -n "${reason}" ]; then
+        echo "not validating ${example}: ${reason}"
+        continue
+    fi
     validate_example "${example}"
 done
