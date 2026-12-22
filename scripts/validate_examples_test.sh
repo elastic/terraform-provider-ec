@@ -40,7 +40,9 @@ assert "the script runs to completion" "$([ -s "$log" ] && echo 1 || echo 0)"
 
 listed="$(cd "$root" && "$script" --list 2>/dev/null | wc -l)"
 validated="$(units | wc -l)"
-assert "every listed example is validated, plus one unit per alternative" "$([ "$validated" -ge "$listed" ] && echo 1 || echo 0)"
+# One example is excluded by name (see exclusion_reason), so the units cover every
+# listed example but that one.
+assert "every listed example but the excluded one is validated" "$([ "$validated" -ge "$((listed - 1))" ] && echo 1 || echo 0)"
 
 # A fragment that declares no provider gets one, so init resolves elastic/ec rather
 # than hashicorp/ec.
@@ -65,10 +67,21 @@ assert "no unit holds two snapshot repository alternatives" "$([ "$both" -eq 0 ]
 assets="$(units | grep -c 'es.yaml' || true)"
 assert "a unit carries the assets its configuration reads" "$([ "$assets" -ge 1 ] && echo 1 || echo 0)"
 
-# An example that reads a file the reader has to provide is skipped, with the
-# reason printed, rather than failed.
-skips="$(grep -c 'skipping examples/resources/ec_deployment_elasticsearch_keystore' "$work/out" || true)"
-assert "an example that needs a reader-supplied file is skipped" "$([ "$skips" -ge 2 ] && echo 1 || echo 0)"
+# A file the reader has to provide is staged as a scratch fixture, so the example is
+# still validated instead of being skipped.
+staged="$(grep -c 'staged a scratch service-account-key.json' "$work/out" || true)"
+assert "a reader-supplied file is staged so the example is still validated" "$([ "$staged" -ge 2 ] && echo 1 || echo 0)"
+keystore="$(units | grep -c 'service-account-key.json' || true)"
+assert "both keystore examples reach terraform validate" "$([ "$keystore" -eq 2 ] && echo 1 || echo 0)"
+
+# A delta example is validated together with the sibling example it references.
+companion="$(units | grep -c '_companion_deployment.tf' || true)"
+assert "a delta example carries the example it builds on" "$([ "$companion" -eq 1 ] && echo 1 || echo 0)"
+
+# An example that cannot validate as written is named and its reason printed, and it
+# is the only one left out.
+excluded="$(grep -c 'not validating examples/resources/ec_deployment_extension/with-file' "$work/out" || true)"
+assert "an example that cannot validate is excluded with its reason" "$([ "$excluded" -ge 1 ] && echo 1 || echo 0)"
 
 if [ "$fail" -ne 0 ]; then
 	echo "validate_examples_test: FAILED" >&2
