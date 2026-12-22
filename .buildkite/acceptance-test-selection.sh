@@ -6,9 +6,10 @@
 # .github/scripts/workflows/lib/buildkite-acceptance-test-selection.test.mjs.
 #
 # This pipeline gets builds from two sources, and they name the branch differently:
-#   - Buildkite's own GitHub webhook builds every pull request branch of this repository on open
-#     and on push, whoever the author is. BUILDKITE_SOURCE is `webhook`, BUILDKITE_BRANCH is the
-#     plain branch name, and no GITHUB_PR_* variable is set.
+#   - Buildkite's own GitHub webhook builds every pull request branch of this repository on open,
+#     on push and when the pull request's base branch is changed, whoever the author is.
+#     BUILDKITE_SOURCE is `webhook`, BUILDKITE_BRANCH is the plain branch name, and no GITHUB_PR_*
+#     variable is set.
 #   - Elastic's PR bot (.buildkite/pull-requests.json) creates builds through the API for authors
 #     with standing and for a maintainer's `buildkite test this` comment. BUILDKITE_SOURCE is `api`
 #     (`ui` for a rebuild of such a build), BUILDKITE_BRANCH is `<owner>:<branch>` even for a branch
@@ -28,11 +29,12 @@
 #     reproducer-factory pull request can only enter the queue once its required checks are green
 #     on its own head, and that takes a build a person asked for (reproducer_factory_build_refused).
 #
-# The narrowing rule applies only to pull requests into ACCEPTANCE_BASE_BRANCH. The pipeline does
-# not rebuild when a pull request's base is changed, so a narrowed green earned against another base
-# (one that already carries a fix, say) would stay on the commit after the pull request is pointed
-# at master. docs_only_change deliberately keeps working for any base, so that a text-only backport
-# does not run the paid suite; it has the same retargeting gap, as it always had.
+# The narrowing rule applies only to pull requests into ACCEPTANCE_BASE_BRANCH. docs_only_change
+# works for any base, so that a text-only backport does not run the paid suite. Buildkite's webhook
+# builds a pull request again when the pull request's base branch is changed
+# (build_pull_request_base_branch_changed, set in the pipeline's Buildkite settings), so whether
+# that build skips the suite is decided against the base the pull request now targets. On a
+# reproducer-factory branch that build is refused like a push (see below).
 #
 # Contract: acceptance_test_name prints a `go test -run` pattern, or prints nothing. Nothing means
 # "run the full suite". Every doubt resolves to nothing, because the Buildkite context is a required

@@ -314,8 +314,9 @@ describe('acceptance test selection', () => {
   });
 
   test('a pull request into a branch other than master is never narrowed', () => {
-    // The pipeline does not rebuild when a pull request is retargeted, so a narrowed green earned
-    // against another base would survive the move to master.
+    // The narrowing checks compare the branch with master, so they say nothing about a pull
+    // request into another base, or one whose base the build does not name. Those run the full
+    // suite.
     assert.equal(selectWith(botBuild(branchFor(42), { GITHUB_PR_TARGET_BRANCH: 'release' })), '');
     assert.equal(
       withRepo({ branch: branchFor(42), commits: [factoryCommit(42)] }, (work) => {
