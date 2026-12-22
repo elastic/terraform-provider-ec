@@ -60,15 +60,47 @@ validate_unit() {
     shift
     local unit
     unit=$(mktemp -d "${WORKDIR}/unit.XXXXXX")
-    local f
-    for f in "$@"; do
-        cp "${BASEPATH}/${dir}/${f}" "${unit}/${f}"
+    # The whole directory comes along, not only the Terraform files: examples read
+    # supporting assets such as es.yaml, es_config.sh and files/content.json.
+    local entry
+    for entry in "${BASEPATH}/${dir}"/*; do
+        [ -e "${entry}" ] || continue
+        cp -R "${entry}" "${unit}/"
+    done
+    # An alternative is validated on its own: the other Terraform files of the
+    # directory stay behind, its supporting assets do not.
+    local tf keep base
+    for tf in "${unit}"/*.tf; do
+        [ -e "${tf}" ] || continue
+        base="$(basename "${tf}")"
+        keep=0
+        for entry in "$@"; do
+            [ "${entry}" = "${base}" ] && keep=1
+        done
+        [ "${keep}" -eq 1 ] || rm -f "${tf}"
     done
     if [ -f "${BASEPATH}/${dir}/.terraform.lock.hcl" ]; then
         cp "${BASEPATH}/${dir}/.terraform.lock.hcl" "${unit}/.terraform.lock.hcl"
     fi
+    rm -rf "${unit}/.terraform" "${unit}/.terraform.tfstate.lock.info"
     if ! grep -qs 'required_providers' "${unit}"/*.tf; then
         cp "${PROVIDER_TF}" "${unit}/_provider.tf"
+    fi
+    # A few examples read a file the reader is meant to provide, such as the
+    # service account key of the keystore examples. Terraform resolves file() at
+    # validation time, so a missing asset is a skip with the reason printed rather
+    # than a failure of the example itself.
+    local ref missing=""
+    while IFS= read -r ref; do
+        [ -n "${ref}" ] || continue
+        if [ ! -e "${unit}/${ref}" ]; then
+            missing="${ref}"
+        fi
+    done < <(sed -n 's/.*\(templatefile\|file\)("\([^"]*\)".*/\2/p' "${unit}"/*.tf | sort -u)
+    if [ -n "${missing}" ]; then
+        echo "skipping ${dir}: it reads ${missing}, which the example leaves to the reader"
+        rm -rf "${unit}"
+        return
     fi
     ( cd "${unit}" && terraform init -backend=false && terraform validate )
 }
