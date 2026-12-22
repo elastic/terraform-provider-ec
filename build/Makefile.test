@@ -23,6 +23,7 @@ unit: _report_path
 	@ go test $(TEST) $(TESTARGS) $(TESTUNITARGS)
 	@ echo "-> Running script tests..."
 	@ ./scripts/extract-release-notes_test.sh
+	@ ./scripts/validate_examples_test.sh
 
 ## Alias to "unit".
 tests: unit
