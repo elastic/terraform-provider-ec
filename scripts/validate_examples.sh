@@ -58,6 +58,16 @@ reader_supplied() {
     esac
 }
 
+# The only directories that hold alternatives: several files each declaring the same
+# resource address, one configuration per file. Listed explicitly so that a duplicate
+# address anywhere else is reported by Terraform instead of being split silently.
+alternatives_dir() {
+    case "$1" in
+        examples/resources/ec_organization|examples/resources/ec_snapshot_repository) return 0 ;;
+    esac
+    return 1
+}
+
 # Examples that cannot be validated even with their supporting files, with the
 # reason. An explicit list, printed at run time, so nothing is skipped silently.
 exclusion_reason() {
@@ -124,7 +134,8 @@ validate_unit() {
             rm -rf "${unit}"
             return 1
         fi
-    done < <(sed -n 's/.*\(templatefile\|filebase64sha256\|filebase64\|filemd5\|file\)("\([^"]*\)".*/\2/p' "${unit}"/*.tf | sort -u)
+    done < <(sed -nE 's/.*(templatefile|filebase64sha256|filebase64|filemd5|file)\("([^"]*)".*/\2/p' "${unit}"/*.tf | sort -u)
+    echo "validating ${dir}"
     ( cd "${unit}" && terraform init -backend=false && terraform validate )
 }
 
@@ -136,6 +147,13 @@ validate_example() {
         [ -e "${f}" ] || continue
         files+=("$(basename "${f}")")
     done
+
+    # Anything that is not a known alternatives directory is one configuration, so a
+    # duplicate resource address there fails validation instead of being split.
+    if ! alternatives_dir "${dir}"; then
+        validate_unit "${dir}" "${files[@]}"
+        return
+    fi
 
     # A directory that holds several files declaring the same resource shows
     # alternatives, not one configuration: examples/resources/ec_snapshot_repository
