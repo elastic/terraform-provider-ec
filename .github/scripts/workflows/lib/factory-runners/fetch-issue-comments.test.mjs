@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const fetchIssueComments = require('./fetch-issue-comments.js');
+const { COMMENT_COUNT_CAP_NOTICE } = require('../factory-issue-comments.js');
 
 function mockCore() {
   const outputs = {};
@@ -75,6 +76,26 @@ describe('fetch-issue-comments runner', { concurrency: false }, () => {
     assert.match(header, /^issue_comments<<EOF_[0-9a-f]{32}$/);
     assert.ok(written.includes('**@alice** (2026-03-01T00:00:00Z):'));
     assert.ok(!written.includes('github-actions[bot]'));
+  });
+
+  test('keeps the newest 200 human comments and marks the count cap', async () => {
+    const outputFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fic-')), 'out');
+    fs.writeFileSync(outputFile, '');
+    const { core, outputs, failed } = mockCore();
+    const github = githubReturning(
+      Array.from({ length: 205 }, (_, i) => ({ user: { login: `user${i}` }, body: `body ${i}`, created_at: 't' })),
+    );
+
+    await withEnv({ INPUT_ISSUE_NUMBER: '42', GITHUB_OUTPUT: outputFile }, () =>
+      fetchIssueComments({ github, context, core }),
+    );
+
+    assert.deepEqual(failed, []);
+    assert.equal(outputs.comment_count, '200');
+    const written = fs.readFileSync(outputFile, 'utf8');
+    assert.ok(written.includes('**@user204** (t):'));
+    assert.ok(!written.includes('**@user0** (t):'));
+    assert.ok(written.includes(COMMENT_COUNT_CAP_NOTICE));
   });
 
   test('fails closed on an invalid issue number', async () => {

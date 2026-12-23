@@ -577,6 +577,9 @@ Deterministic pre-activation has already decided that this intake is eligible, t
 - **Issue title**: `${{ needs.pre_activation.outputs.issue_title }}`
 - **Issue body** (sanitised): see `/tmp/gh-aw/code-factory-context/issue_body.md`
 - **Comment history** (sanitised, human-authored): see `/tmp/gh-aw/code-factory-context/issue_comments.md`
+  When the history is long, the newest comments are kept whole; a marker at the top of the file
+  says how many earlier comments were omitted. Only a newest comment that is too large on its own
+  is cut, and it says so inside it.
 - **Repository**: `${{ github.repository }}`
 - **Triggered by**: `@${{ github.actor }}`
 - **Required branch**: `code-factory/issue-${{ needs.pre_activation.outputs.issue_number }}`

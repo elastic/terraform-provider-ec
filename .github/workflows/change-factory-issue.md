@@ -319,6 +319,9 @@ trigger eligibility, actor trust, or duplicate pull-request state.
 - **Issue title** (sanitised): `${{ needs.pre_activation.outputs.sanitized_issue_title }}`
 - **Issue body** (sanitised): see `/tmp/change-factory-context/issue_body.md`
 - **Comment history** (sanitised, human-authored): see `/tmp/change-factory-context/issue_comments.md`
+  When the history is long, the newest comments are kept whole; a marker at the top of the file
+  says how many earlier comments were omitted. Only a newest comment that is too large on its own
+  is cut, and it says so inside it.
 - **Research comment** (sanitised, if present): see `/tmp/change-factory-context/research_comment.md`
 - **Human direction** (sanitised, if a slash command carried text): see `/tmp/change-factory-context/human_direction.md`
 - **Repository**: `${{ github.repository }}`
