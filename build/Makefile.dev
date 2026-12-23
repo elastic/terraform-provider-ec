@@ -11,8 +11,20 @@ vendor:
 
 ## Updates the NOTICE file with license information for all dependencies.
 .PHONY: notice
+# NOTICE must be the same whatever the module cache holds or where it is. The licence detector skips
+# modules whose source is not in the cache, and it shortens licence paths itself only by a plain
+# string replacement of the default cache ($GOPATH/pkg/mod), which also mangles a custom cache whose
+# path starts with it (e.g. $GOPATH/pkg/mod-custom). So:
+#  1. download every module in the graph: a replaced module as its replacement (path@version); a
+#     local (directory) replacement is skipped;
+#  2. run the detector binary directly (located with `go tool -n`, which, like every go command,
+#     needs the real GOPATH) with a GOPATH that matches nothing, so it writes only absolute paths;
+#  3. in each licence-file line, replace "<cache path>/" literally (not as a regular expression)
+#     with "$GOMODCACHE/", after cleaning it as Go does (build/notice-gomodcache.awk).
 notice:
-	@ go list -m -json all | go tool go-licence-detector -noticeOut=NOTICE -noticeTemplate build/NOTICE.tmpl -includeIndirect -rules build/notice_rules.json -overrides build/notice_overrides.ndjson
+	@ go list -m -f '{{if not .Main}}{{with .Replace}}{{if .Version}}{{.Path}}@{{.Version}}{{end}}{{else}}{{.Path}}@{{.Version}}{{end}}{{end}}' all | xargs go mod download
+	@ go list -m -json all | GOPATH=/nonexistent "$$(go tool -n go-licence-detector)" -noticeOut=NOTICE -noticeTemplate build/NOTICE.tmpl -includeIndirect -rules build/notice_rules.json -overrides build/notice_overrides.ndjson
+	@ GOMODCACHE_DIR="$$(go env GOMODCACHE)" awk -f build/notice-gomodcache.awk NOTICE > NOTICE.tmp && mv NOTICE.tmp NOTICE
 
 ## Removes the versioned cloud-sdk-go and uses the local copy (assumed to be in ../cloud-sdk-go).
 .PHONY: fake-sdk
