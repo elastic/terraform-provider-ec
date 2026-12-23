@@ -11,7 +11,9 @@ Licence type (autodetected): {{ $dep.LicenceType }}
 {{- end -}}
 
 terraform-provider-ec
-Copyright 2022-{{ currentYear }} Elasticsearch B.V.
+{{- /* The end year is pinned, not derived from the current date, so `make notice` produces the
+       same NOTICE regardless of when it runs. Bump it by hand when wanted. */}}
+Copyright 2022-2026 Elasticsearch B.V.
 
 This product includes software developed at Elasticsearch B.V. and
 third-party software developed by the licenses listed below.
