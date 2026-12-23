@@ -38,11 +38,13 @@ units() { grep '^validate ' "$log" || true; }
 TF_LOG="$log" PATH="$work/bin:$PATH" "$script" >"$work/out" 2>&1
 assert "the script runs to completion" "$([ -s "$log" ] && echo 1 || echo 0)"
 
-listed="$(cd "$root" && "$script" --list 2>/dev/null | wc -l)"
-validated="$(units | wc -l)"
-# One example is excluded by name (see exclusion_reason), so the units cover every
-# listed example but that one.
-assert "every listed example but the excluded one is validated" "$([ "$validated" -ge "$((listed - 1))" ] && echo 1 || echo 0)"
+listed="$(cd "$root" && "$script" --list 2>/dev/null | sort)"
+# Every directory the script lists is either validated or excluded by name, and the
+# exclusions are exactly the ones the script documents. Nothing can drop out silently.
+excluded_dirs="$(grep '^not validating ' "$work/out" | sed 's/^not validating //; s/:.*$//' | sort -u)"
+covered="$(grep '^validating ' "$work/out" | sed 's/^validating //' | sort -u)"
+missing="$(comm -23 <(printf '%s\n' "$listed" | grep -vxF -f <(printf '%s\n' "$excluded_dirs")) <(printf '%s\n' "$covered"))"
+assert "every example is either validated or excluded by name" "$([ -z "$missing" ] && echo 1 || echo 0)"
 
 # A fragment that declares no provider gets one, so init resolves elastic/ec rather
 # than hashicorp/ec.
@@ -74,10 +76,10 @@ assert "a reader-supplied file is staged so the example is still validated" "$([
 keystore="$(units | grep -c 'service-account-key.json' || true)"
 assert "both keystore examples reach terraform validate" "$([ "$keystore" -eq 2 ] && echo 1 || echo 0)"
 
-# An example that cannot validate as written is named and its reason printed, and it
-# is the only one left out.
-excluded="$(grep -c 'not validating examples/resources/' "$work/out" || true)"
-assert "the examples that cannot validate are excluded with their reason" "$([ "$excluded" -ge 2 ] && echo 1 || echo 0)"
+# The examples that cannot validate as written are named with their reason, and they
+# are the only ones left out.
+excluded="$(grep -c '^not validating ' "$work/out" || true)"
+assert "exactly the two documented examples are excluded, with their reason" "$([ "$excluded" -eq 2 ] && echo 1 || echo 0)"
 
 if [ "$fail" -ne 0 ]; then
 	echo "validate_examples_test: FAILED" >&2
