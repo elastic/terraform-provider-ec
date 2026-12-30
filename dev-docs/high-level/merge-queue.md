@@ -37,9 +37,10 @@ entry whose base has gained a commit it does not contain runs the suite too. The
 [`.buildkite/acceptance-test-selection.sh`](../../.buildkite/acceptance-test-selection.sh).
 
 A queue build is never narrowed to one test and never refused. A
-[reproducer-factory](./reproducer-factory.md) pull request can only enter the queue once its
-required checks are green on its own head, which takes a build a maintainer asked for with
-`buildkite test this`.
+[reproducer-factory](./reproducer-factory.md) or
+[code-factory](./agentic-workflows.md#acceptance-tests-on-factory-pull-requests) pull request can
+only enter the queue once its required checks are green on its own head, which takes a build a
+maintainer asked for with `buildkite test this`.
 
 The push to `master` that follows a queue merge starts no second acceptance build.
 `skip_builds_for_existing_commits` in `catalog-info.yaml` is there to skip it, because the queue

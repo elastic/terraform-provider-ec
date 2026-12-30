@@ -17,16 +17,27 @@ set -euo pipefail
 # shellcheck source=.buildkite/acceptance-test-selection.sh
 source "$(dirname "${BASH_SOURCE[0]}")/acceptance-test-selection.sh"
 
-# First, before anything from the branch is compiled: a reproducer-factory branch runs nothing unless
-# a person asked for this build. The sweep in the pre-exit hook compiles the same package, so it is
-# skipped too. The step fails rather than passes: a green required check must not appear on a pull
-# request whose test nobody has run.
+# First, before anything from the branch is compiled: a factory branch (reproducer-factory or
+# code-factory) runs nothing unless a person asked for this build. The sweep in the pre-exit hook
+# compiles the same package, so it is skipped too. The step fails rather than passes: a green
+# required check must not appear on a pull request whose test nobody has run.
 if reproducer_factory_build_refused; then
   echo "+++ Not running acceptance tests: nobody has asked for this build"
   echo "This is a reproducer-factory branch. Its acceptance test was written by an automated agent"
   echo "and runs with a live Elastic Cloud credential, so nothing runs until a person asks."
   echo "Read the test file first, then comment exactly 'buildkite test this' on the pull request."
   echo "A push to the branch, including 'Update branch', does not start the run: comment after it."
+  touch .buildkite/.skip-acceptance-sweep
+  exit 1
+fi
+
+if code_factory_build_refused; then
+  echo "+++ Not running acceptance tests: nobody has asked for this build"
+  echo "This is a code-factory branch. Its changes were written by an automated agent, and the"
+  echo "acceptance tests run them with a live Elastic Cloud credential, so nothing runs until a person asks."
+  echo "Review the diff first, then comment exactly 'buildkite test this' on the pull request."
+  echo "A push to the branch, including 'Update branch', does not start the run: comment after it."
+  echo "Wait for the changelog commit the factory adds after opening the pull request before commenting."
   touch .buildkite/.skip-acceptance-sweep
   exit 1
 fi

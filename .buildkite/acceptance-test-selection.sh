@@ -1,9 +1,9 @@
 #!/bin/bash
 # Sourced by .buildkite/acceptance.sh. Decides whether a build runs the whole acceptance suite, one
 # named test, nothing because the change is text only (docs_only_change), or nothing because nobody
-# asked for the run (reproducer_factory_build_refused). Kept apart from acceptance.sh so the
-# decisions can be tested without running anything paid: see
-# .github/scripts/workflows/lib/buildkite-acceptance-test-selection.test.mjs.
+# asked for the run on a factory branch (reproducer_factory_build_refused,
+# code_factory_build_refused). Kept apart from acceptance.sh so the decisions can be tested without
+# running anything paid: see .github/scripts/workflows/lib/buildkite-acceptance-test-selection.test.mjs.
 #
 # This pipeline gets builds from two sources, and they name the branch differently:
 #   - Buildkite's own GitHub webhook builds every pull request branch of this repository on open,
@@ -26,15 +26,16 @@
 #     BUILDKITE_MERGE_QUEUE_BASE_COMMIT describe what the entry was built on. It is not a pull
 #     request build. Such a build always runs the full suite, with one exception: docs_only_change.
 #     Nothing is narrowed and nothing is refused, because the branch is never a factory branch. A
-#     reproducer-factory pull request can only enter the queue once its required checks are green
-#     on its own head, and that takes a build a person asked for (reproducer_factory_build_refused).
+#     reproducer-factory or code-factory pull request can only enter the queue once its required
+#     checks are green on its own head, and that takes a build a person asked for
+#     (reproducer_factory_build_refused, code_factory_build_refused).
 #
 # The narrowing rule applies only to pull requests into ACCEPTANCE_BASE_BRANCH. docs_only_change
 # works for any base, so that a text-only backport does not run the paid suite. Buildkite's webhook
 # builds a pull request again when the pull request's base branch is changed
 # (build_pull_request_base_branch_changed, set in the pipeline's Buildkite settings), so whether
 # that build skips the suite is decided against the base the pull request now targets. On a
-# reproducer-factory branch that build is refused like a push (see below).
+# reproducer-factory or code-factory branch that build is refused like a push (see below).
 #
 # Contract: acceptance_test_name prints a `go test -run` pattern, or prints nothing. Nothing means
 # "run the full suite". Every doubt resolves to nothing, because the Buildkite context is a required
@@ -69,6 +70,35 @@ same_repository_branch() {
   printf '%s' "$branch"
 }
 
+# True when the branch the build is for starts with $1, in either naming and under any owner. Used
+# only to decide whether to REFUSE, so it matches broadly.
+factory_branch_has_prefix() {
+  local prefix="${1:-}" buildkite_branch="${BUILDKITE_BRANCH:-}"
+  [[ -n "$prefix" ]] || return 1
+  [[ "${buildkite_branch##*:}" == "$prefix"* ]] && return 0
+  [[ "${GITHUB_PR_BRANCH:-}" == "$prefix"* ]]
+}
+
+# True only when the PR bot created this build for a person's comment that is exactly
+# `buildkite test this`. Every doubt is false.
+#
+# The comment must be exactly `buildkite test this`. The PR bot's own pattern
+# (trigger_comment_regex in pull-requests.json) is anchored only at the start and also accepts
+# "test it" and "build this", so an ordinary review comment beginning "test it with a larger
+# deployment" would start a build under the reviewer's name without anyone deciding to run anything.
+#
+# The event must be a comment with that exact text, and the requester must be named and not a bot.
+# Whether the commenter is a maintainer is NOT checked here and cannot be: the PR bot decides whose
+# comments start a build, through allow_org_users and allowed_repo_permissions in
+# pull-requests.json, which are part of this gate.
+person_asked_for_build() {
+  case "${BUILDKITE_SOURCE:-}" in api | ui) ;; *) return 1 ;; esac
+  [[ "${GITHUB_PR_EVENT_TYPE:-}" == "issue_comment" ]] || return 1
+  [[ "${GITHUB_PR_TRIGGER_COMMENT:-}" =~ ^[[:space:]]*buildkite[[:space:]]+test[[:space:]]+this[[:space:]]*$ ]] || return 1
+  local requester="${GITHUB_PR_TRIGGER_USER:-}"
+  [[ -n "$requester" && "$requester" != *"[bot]" ]]
+}
+
 # True when a build on a reproducer-factory branch must not run anything, because no person asked
 # for it.
 #
@@ -77,33 +107,31 @@ same_repository_branch() {
 # Cloud API key. Buildkite's webhook builds such a pull request the moment it opens (see the top of
 # this file), so the only place left to hold the run back until a maintainer has read the test is
 # here. Only a build the PR bot created for a person's comment runs: that is a maintainer commenting
-# `buildkite test this`. A push to the branch does not count, not even by a person with standing:
-# clicking "Update branch" is a push, and it must not run code nobody has decided to run. After a
-# push, a comment is needed again.
-#
-# The comment must be exactly `buildkite test this`. The PR bot's own pattern
-# (trigger_comment_regex in pull-requests.json) is anchored only at the start and also accepts
-# "test it" and "build this", so an ordinary review comment beginning "test it with a larger
-# deployment" would start a build under the reviewer's name without anyone deciding to run anything.
+# `buildkite test this` (person_asked_for_build). A push to the branch does not count, not even by a
+# person with standing: clicking "Update branch" is a push, and it must not run code nobody has
+# decided to run. After a push, a comment is needed again.
 #
 # Unlike the narrowing rule, every doubt here resolves to REFUSING: the branch is recognised by its
-# prefix in either variable and under any owner, the event must be a comment with that exact text,
-# and the requester must be named and not a bot. Whether the commenter is a maintainer is NOT
-# checked here and cannot be: the PR bot decides whose comments start a build, through
-# allow_org_users and allowed_repo_permissions in pull-requests.json, which are part of this gate.
+# prefix in either variable and under any owner (factory_branch_has_prefix), and anything short of a
+# person's exact comment is refused.
 reproducer_factory_build_refused() {
-  local buildkite_branch="${BUILDKITE_BRANCH:-}"
-  local on_repro_branch=false
-  case "${buildkite_branch##*:}" in reproducer-factory/*) on_repro_branch=true ;; esac
-  case "${GITHUB_PR_BRANCH:-}" in reproducer-factory/*) on_repro_branch=true ;; esac
-  [[ "$on_repro_branch" == true ]] || return 1
+  factory_branch_has_prefix 'reproducer-factory/' || return 1
+  if person_asked_for_build; then return 1; fi
+  return 0
+}
 
-  case "${BUILDKITE_SOURCE:-}" in api | ui) ;; *) return 0 ;; esac
-  [[ "${GITHUB_PR_EVENT_TYPE:-}" == "issue_comment" ]] || return 0
-  [[ "${GITHUB_PR_TRIGGER_COMMENT:-}" =~ ^[[:space:]]*buildkite[[:space:]]+test[[:space:]]+this[[:space:]]*$ ]] || return 0
-  local requester="${GITHUB_PR_TRIGGER_USER:-}"
-  [[ -n "$requester" && "$requester" != *"[bot]" ]] || return 0
-  return 1
+# True when a build on a code-factory branch must not run anything, because no person asked for it.
+#
+# A code-factory pull request carries Go that an agent wrote after reading an untrusted issue, and the
+# acceptance tests and the pre-exit sweep compile and run it with the live Elastic Cloud API key.
+# Same rule as reproducer_factory_build_refused: only a person's exact `buildkite test this` comment
+# runs it, and every doubt refuses. The prefix must stay equal to ISSUE_BRANCH_PREFIX in
+# .github/scripts/workflows/lib/intake/code-factory-constants.js without its `issue-` suffix: the
+# refusal matches the wider `code-factory/` on purpose.
+code_factory_build_refused() {
+  factory_branch_has_prefix 'code-factory/' || return 1
+  if person_asked_for_build; then return 1; fi
+  return 0
 }
 
 # Fetches the base branch so the functions below can diff against it. A checkout that is already

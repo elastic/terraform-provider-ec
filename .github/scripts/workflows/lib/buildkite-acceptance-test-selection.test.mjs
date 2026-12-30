@@ -1,7 +1,8 @@
 /**
  * Which acceptance tests a Buildkite build runs, tested without running any.
  *
- * `.buildkite/acceptance-test-selection.sh` narrows a reproducer-factory PR to its one repro test.
+ * `.buildkite/acceptance-test-selection.sh` narrows a reproducer-factory PR to its one repro test,
+ * and refuses builds on factory branches that no person asked for.
  * The Buildkite context is a required check on master, so the dangerous direction is narrowing a
  * build that should have run the full suite: a fix pushed onto the repro branch would then merge
  * having run a single test. Most cases below are therefore "prints nothing" cases.
@@ -21,6 +22,7 @@ import path from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { ISSUE_BRANCH_PREFIX } = require('./intake/reproducer-factory-constants.js');
+const { ISSUE_BRANCH_PREFIX: CODE_FACTORY_BRANCH_PREFIX } = require('./intake/code-factory-constants.js');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../../../..');
@@ -168,6 +170,7 @@ const queueBuild = (pr, base = 'master', extra = {}) => ({
 });
 
 const branchFor = (issue) => `${ISSUE_BRANCH_PREFIX}${issue}`;
+const codeBranch = (issue) => `${CODE_FACTORY_BRANCH_PREFIX}${issue}`;
 const fileFor = (issue) => `ec/acc/issue_${issue}_acc_test.go`;
 const factoryCommit = (issue) => ({ files: { [fileFor(issue)]: reproTest(issue) }, author: BOT });
 
@@ -330,20 +333,25 @@ describe('acceptance test selection', () => {
 
   // ── nothing runs on a repro branch unless a person asked ────
 
-  /** True when reproducer_factory_build_refused returns 0 for this environment. */
-  function refused(env) {
+  /** True when the named refusal predicate returns 0 for this environment. */
+  function refusedBy(fnName, env) {
     try {
       execFileSync(
         'bash',
-        ['-c', 'set -euo pipefail; source "$1"; if reproducer_factory_build_refused; then exit 0; else exit 3; fi', 'bash', SCRIPT],
+        ['-c', `set -euo pipefail; source "$1"; if ${fnName}; then exit 0; else exit 3; fi`, 'bash', SCRIPT],
         { stdio: 'ignore', env: { PATH: process.env.PATH, ...Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)) } },
       );
       return true;
     } catch (error) {
-      assert.equal(error.status, 3, `reproducer_factory_build_refused did not return cleanly: ${error.message}`);
+      assert.equal(error.status, 3, `${fnName} did not return cleanly: ${error.message}`);
       return false;
     }
   }
+
+  /** True when reproducer_factory_build_refused returns 0 for this environment. */
+  const refused = (env) => refusedBy('reproducer_factory_build_refused', env);
+  /** True when code_factory_build_refused returns 0 for this environment. */
+  const codeRefused = (env) => refusedBy('code_factory_build_refused', env);
 
   test('the webhook build of a repro pull request is refused', () => {
     // What Buildkite starts by itself two seconds after the factory opens the pull request.
@@ -432,7 +440,6 @@ describe('acceptance test selection', () => {
       { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'master' },
       { BUILDKITE_SOURCE: 'schedule', BUILDKITE_BRANCH: 'master' },
       { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'change-factory/issue-42' },
-      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'code-factory/issue-42' },
       { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'feature/reproducer-factory/issue-42' },
       { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'reproducer-factory' },
       { BUILDKITE_SOURCE: 'webhook' },
@@ -440,6 +447,9 @@ describe('acceptance test selection', () => {
     ]) {
       assert.equal(refused(env), false, JSON.stringify(env));
     }
+    // The repro predicate stays repro-only: a code-factory branch is refused by its own predicate
+    // (below), so neither one can hide a gap in the other.
+    assert.equal(refused({ BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: codeBranch(42) }), false);
   });
 
   test('a merge queue build is never refused or narrowed, even for a repro pull request', () => {
@@ -449,6 +459,146 @@ describe('acceptance test selection', () => {
     assert.equal(
       withRepo({ branch: branchFor(42), commits: [factoryCommit(42)] }, (work) => select(work, queueBuild(42))),
       '',
+    );
+  });
+
+  // ── nothing runs on a code-factory branch unless a person asked ──
+
+  test('the code-factory branch is built from its ISSUE_BRANCH_PREFIX, which the refusal covers', () => {
+    assert.equal(codeBranch(42), 'code-factory/issue-42');
+    assert.ok(CODE_FACTORY_BRANCH_PREFIX.startsWith('code-factory/'));
+    assert.match(readFileSync(SCRIPT, 'utf8'), /factory_branch_has_prefix 'code-factory\/'/);
+  });
+
+  test('the webhook build of a code-factory pull request is refused', () => {
+    assert.equal(codeRefused({ BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: codeBranch(42), BUILDKITE_PULL_REQUEST: '7' }), true);
+    assert.equal(codeRefused({ BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: codeBranch(42), BUILDKITE_PULL_REQUEST: 'false' }), true);
+  });
+
+  test('opening or pushing to a code-factory branch is refused, even by a person with standing', () => {
+    const push = { GITHUB_PR_EVENT_TYPE: 'pull_request', GITHUB_PR_EVENT_ACTION: 'synchronize', GITHUB_PR_TRIGGER_COMMENT: undefined };
+    assert.equal(codeRefused(botBuild(codeBranch(42), push)), true);
+    assert.equal(codeRefused(botBuild(codeBranch(42), { ...push, GITHUB_PR_TRIGGER_COMMENT: 'buildkite test this' })), true);
+    assert.equal(codeRefused(botBuild(codeBranch(42), { ...push, BUILDKITE_SOURCE: 'ui' })), true);
+    assert.equal(
+      codeRefused(botBuild(codeBranch(42), { ...push, GITHUB_PR_EVENT_ACTION: 'opened', GITHUB_PR_USER: 'a-member', GITHUB_PR_TRIGGER_USER: 'a-member' })),
+      true,
+    );
+    assert.equal(codeRefused(botBuild(codeBranch(42), { GITHUB_PR_EVENT_TYPE: undefined })), true);
+    assert.equal(codeRefused(botBuild(codeBranch(42), { GITHUB_PR_EVENT_TYPE: '' })), true);
+    assert.equal(codeRefused(botBuild(codeBranch(42), { GITHUB_PR_EVENT_TYPE: 'pull_request_review' })), true);
+  });
+
+  test('a person\'s exact comment runs a code-factory build, and nothing short of it does', () => {
+    const config = JSON.parse(readFileSync(path.join(repoRoot, '.buildkite/pull-requests.json'), 'utf8'));
+    const job = config.jobs.find((j) => j.pipeline_slug === 'terraform-provider-ec-acceptance');
+    const botPattern = new RegExp(job.trigger_comment_regex);
+    for (const comment of [
+      'test it with a larger deployment before we merge',
+      'build this on top of #1128 please',
+      'buildkite test it',
+      'test this',
+      'buildkite test this please',
+      'buildkite test this\nand also look at the config',
+    ]) {
+      assert.ok(botPattern.test(comment), `the PR bot is expected to accept: ${comment}`);
+      assert.equal(codeRefused(botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_COMMENT: comment })), true, comment);
+    }
+    for (const comment of ['', undefined]) {
+      assert.equal(codeRefused(botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_COMMENT: comment })), true, String(comment));
+    }
+    for (const comment of ['buildkite test this', '  buildkite test this  ', 'buildkite  test\tthis\n']) {
+      assert.ok(botPattern.test(comment.trimStart()));
+      assert.equal(codeRefused(botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_COMMENT: comment })), false, JSON.stringify(comment));
+    }
+    // A rebuild of the requested build from the Buildkite UI runs too.
+    assert.equal(codeRefused(botBuild(codeBranch(42), { BUILDKITE_SOURCE: 'ui' })), false);
+  });
+
+  test('a code-factory build with no person behind it is refused, whatever its source', () => {
+    for (const env of [
+      botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_USER: BOT }),
+      botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_USER: 'renovate[bot]' }),
+      botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_USER: '' }),
+      botBuild(codeBranch(42), { GITHUB_PR_TRIGGER_USER: undefined }),
+      botBuild(codeBranch(42), { BUILDKITE_SOURCE: 'webhook' }),
+      botBuild(codeBranch(42), { BUILDKITE_SOURCE: 'schedule' }),
+      botBuild(codeBranch(42), { BUILDKITE_SOURCE: 'trigger_job' }),
+      botBuild(codeBranch(42), { BUILDKITE_SOURCE: undefined }),
+      { BUILDKITE_SOURCE: 'ui', BUILDKITE_BRANCH: codeBranch(42) },
+      { BUILDKITE_SOURCE: 'api', BUILDKITE_BRANCH: codeBranch(42) },
+    ]) {
+      assert.equal(codeRefused(env), true, JSON.stringify(env));
+    }
+  });
+
+  test('the code-factory branch is recognised broadly when deciding to refuse', () => {
+    for (const env of [
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'code-factory/issue-42-x' },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'code-factory/anything' },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: `someone:${codeBranch(42)}` },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'elastic:other', GITHUB_PR_BRANCH: codeBranch(42) },
+    ]) {
+      assert.equal(codeRefused(env), true, JSON.stringify(env));
+    }
+  });
+
+  test('the code-factory refusal leaves every other branch alone', () => {
+    for (const env of [
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'master' },
+      { BUILDKITE_SOURCE: 'schedule', BUILDKITE_BRANCH: 'master' },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'feature/code-factory/issue-42' },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'code-factory' },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: branchFor(42) },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'change-factory/issue-42' },
+      { BUILDKITE_SOURCE: 'webhook' },
+      { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'renovate/actions-checkout-7.x' },
+      botBuild('renovate/actions-checkout-7.x', { GITHUB_PR_TRIGGER_USER: 'renovate[bot]' }),
+    ]) {
+      assert.equal(codeRefused(env), false, JSON.stringify(env));
+    }
+  });
+
+  test('a merge queue build is refused by neither predicate and runs the full suite', () => {
+    assert.equal(codeRefused(queueBuild(42)), false);
+    assert.equal(refused(queueBuild(42)), false);
+    assert.equal(
+      withRepo({ branch: codeBranch(42), commits: [{ files: { 'ec/x.go': 'package ec\n' }, author: BOT }] }, (work) =>
+        select(work, queueBuild(42)),
+      ),
+      '',
+    );
+  });
+
+  test('a change-factory pull request is refused by neither predicate and still skips as text only', () => {
+    const env = { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'change-factory/issue-42' };
+    assert.equal(refused(env), false);
+    assert.equal(codeRefused(env), false);
+    assert.equal(
+      withRepo(
+        { branch: 'change-factory/issue-42', commits: [{ files: { 'openspec/changes/x/proposal.md': 'p\n' }, author: BOT }] },
+        (work) => runDocsOnly(work, env),
+      ),
+      true,
+    );
+  });
+
+  test('a requested code-factory build is never narrowed, and a text-only one still skips', () => {
+    // Even a commit shaped like a repro test does not narrow a code-factory branch: only the
+    // reproducer-factory arm narrows.
+    const commits = [{ files: { [fileFor(42)]: reproTest(42), 'ec/x.go': 'package ec\n' }, author: BOT }];
+    assert.equal(withRepo({ branch: codeBranch(42), commits }, (work) => select(work, botBuild(codeBranch(42)))), '');
+    assert.equal(
+      withRepo({ branch: codeBranch(42), commits: [{ files: { [fileFor(42)]: reproTest(42) }, author: BOT }] }, (work) =>
+        select(work, botBuild(codeBranch(42))),
+      ),
+      '',
+    );
+    assert.equal(
+      withRepo({ branch: codeBranch(42), commits: [{ files: { 'docs/a.md': 'a\n' }, author: BOT }] }, (work) =>
+        runDocsOnly(work, botBuild(codeBranch(42))),
+      ),
+      true,
     );
   });
 
@@ -1109,6 +1259,19 @@ describe('acceptance test selection', () => {
     assert.match(hook, /if \[\[ -f \.buildkite\/\.skip-acceptance-sweep \]\]; then[\s\S]*?exit 0/);
   });
 
+  test('acceptance.sh refuses an unrequested code-factory build before anything from the branch is compiled', () => {
+    const acceptance = readFileSync(ACCEPTANCE, 'utf8');
+    const source = acceptance.indexOf('acceptance-test-selection.sh"');
+    const refuse = acceptance.indexOf('if code_factory_build_refused; then');
+    assert.ok(source !== -1 && refuse > source);
+    for (const later of ['if docs_only_change; then', 'make vendor', 'go run', 'make testacc']) {
+      const at = acceptance.indexOf(later);
+      assert.ok(at > refuse, `${later} comes before the refusal`);
+    }
+    const block = acceptance.slice(refuse, acceptance.indexOf('\nfi\n', refuse));
+    assert.match(block, /touch \.buildkite\/\.skip-acceptance-sweep\n\s*exit 1$/);
+  });
+
   /** Runs the pre-exit hook in a scratch checkout with a fake `make`; returns what it printed. */
   function runPreExit(env, { marker = false } = {}) {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'acc-pre-exit-'));
@@ -1150,6 +1313,14 @@ describe('acceptance test selection', () => {
     assert.doesNotMatch(runPreExit({ BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: 'master' }, { marker: true }), /FAKE-MAKE/);
     // Another step's pre-exit does nothing.
     assert.equal(runPreExit({ BUILDKITE_STEP_KEY: 'other', BUILDKITE_BRANCH: branchFor(42) }), '');
+  });
+
+  test('the pre-exit sweep is held back on a refused code-factory build even without the marker file', () => {
+    const webhook = { BUILDKITE_SOURCE: 'webhook', BUILDKITE_BRANCH: codeBranch(42) };
+    assert.doesNotMatch(runPreExit(webhook), /FAKE-MAKE/);
+    assert.match(runPreExit(webhook), /Skip sweep/);
+    assert.match(runPreExit(botBuild(codeBranch(42))), /FAKE-MAKE sweep/);
+    assert.doesNotMatch(runPreExit(botBuild(codeBranch(42), { GITHUB_PR_EVENT_TYPE: 'pull_request' })), /FAKE-MAKE/);
   });
 
   test('acceptance.sh takes the skip rule from the script, before anything paid runs', () => {
