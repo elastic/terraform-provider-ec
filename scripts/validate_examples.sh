@@ -120,12 +120,11 @@ validate_unit() {
     # example leaves to the reader are staged as scratch fixtures inside the unit,
     # which keeps the example validated; any other missing asset is an error rather
     # than a silent pass.
-    local ref base
+    local ref
     while IFS= read -r ref; do
         [ -n "${ref}" ] || continue
         [ -e "${unit}/${ref}" ] && continue
-        base="$(basename "${ref}")"
-        if [ -n "$(reader_supplied "${base}")" ]; then
+        if [ -n "$(reader_supplied "${ref}")" ]; then
             mkdir -p "$(dirname "${unit}/${ref}")"
             printf '{}\n' > "${unit}/${ref}"
             echo "staged a scratch ${ref} for ${dir}: the example leaves it to the reader"
