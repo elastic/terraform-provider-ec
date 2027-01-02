@@ -92,6 +92,9 @@ goes red again. Only a comment runs anything, and after every push a new comment
 also applies to someone pushing a fix to the branch: comment to run the suite on it. Changing the
 pull request's base branch starts a build too, and it is refused the same way.
 
+`code-factory/` branches follow the same rule: see
+[Acceptance tests on factory pull requests](./agentic-workflows.md#acceptance-tests-on-factory-pull-requests).
+
 A build started by a `buildkite test this` comment has been observed on a bot-authored pull request
 from a branch of this repository (Buildkite build 3475): the PR bot creates it, with source `api`,
 the branch named `elastic:<branch>`, the commenter in `GITHUB_PR_TRIGGER_USER`, and

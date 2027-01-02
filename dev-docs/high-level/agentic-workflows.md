@@ -25,6 +25,21 @@ Elastic maintainers: operational procedures are in the internal runbook,
 The "How a maintainer starts it" column gives the usual start, not every trigger. Each workflow's
 source defines all of them.
 
+## Acceptance tests on factory pull requests
+
+Reproducer-factory and code-factory pull requests show a **red** acceptance check until a
+maintainer has read the diff and commented, with exactly this text:
+
+```
+buildkite test this
+```
+
+Each push to the branch needs a new comment, including **Update branch**. On a code-factory pull
+request, wait for the changelog commit the factory adds after opening it before you comment, or the
+suite runs twice. Change-factory pull requests are text only,
+so their acceptance check passes without running anything. See
+[Nothing runs until a maintainer asks](./reproducer-factory.md#nothing-runs-until-a-maintainer-asks).
+
 ## Stopping a workflow
 
 Fastest first.
@@ -71,3 +86,9 @@ gh workflow enable <id>.lock.yml --repo elastic/terraform-provider-ec
    `make workflow-test` fails if one is missing.
 2. Add a row to the table above and update the internal operator runbook. Then run
    `make workflow-generate` and `make workflow-test`, and commit the regenerated lock.
+3. If the workflow opens pull requests, set `allowed-files` under `create-pull-request` to the
+   paths its scope covers. Then make sure its branch either never gets an acceptance run until a
+   maintainer asks, as `code-factory/` and `reproducer-factory/` branches do, or changes only text
+   that the acceptance pipeline skips, as `change-factory/` does. See
+   [Acceptance tests on factory pull requests](#acceptance-tests-on-factory-pull-requests).
+   `make workflow-test` checks both.

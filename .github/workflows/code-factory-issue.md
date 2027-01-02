@@ -430,6 +430,9 @@ safe-outputs:
     # agent-written .changelog/ file from the patch so a stray fragment can never reach the PR
     # (changelogcheck rejects any other path there, and add-changelog only writes {PR}.txt).
     excluded-files: [".changelog/**"]
+    # Code-factory pull requests stay within provider code, docs and examples; anything else is a
+    # person's change.
+    allowed-files: ["ec/**", "docs/**", "examples/**", "templates/**", "NOTICE", "build/NOTICE.tmpl"]
   # One comment on the triggering issue when it is out of scope (pointing to the OpenSpec path) or
   # too ambiguous to implement (same contract as change-factory-issue.md). It is also what grants the conclusion job `issues: write`:
   # gh-aw v0.92.0 derives that job's permissions from the safe outputs, and without it the default
@@ -588,9 +591,10 @@ Deterministic pre-activation has already decided that this intake is eligible, t
 
 This repository manages **real, paid Elastic Cloud deployments**. Acceptance tests
 (`TF_ACC=1`, `make testacc`, `make sweep`) create and destroy live infrastructure and cost money.
-They run **out-of-band on Buildkite** for every pull request and are reviewed by a human. You must
-**never** set `TF_ACC`, run `make testacc` / `make sweep`, or touch `EC_API_KEY`. There is no local
-Elastic stack. Your self-verification is the deterministic `make` gate below — nothing more.
+They run on Buildkite only after a maintainer has reviewed the pull request and commented
+`buildkite test this`; until then the acceptance check on the pull request shows as failed, which is
+expected. You must **never** set `TF_ACC`, run `make testacc` / `make sweep`, or touch
+`EC_API_KEY`. There is no local Elastic stack. Your self-verification is the deterministic `make` gate below — nothing more.
 
 ## Scope
 
@@ -622,18 +626,24 @@ the OpenSpec path (change-factory proposal, then a human with the local implemen
   list, or a longer type name that merely starts with it, does not count. Those changes must update
   the spec and go through the OpenSpec path.
 - Anything the issue does not fully specify.
+- Work that needs files outside the paths listed below.
+
+Your pull request may change only files under `ec/`, `docs/`, `examples/` and `templates/`, plus
+`NOTICE` and `build/NOTICE.tmpl`; a change to any other file stops the pull request from opening. If
+the issue needs another file, treat it as out of scope.
 
 **Tests for a schema or behavior change.** Unit tests alone do not prove an attribute maps
-correctly to the live API; the Buildkite acceptance suite does, but only for what it exercises. So
-for every in-scope schema or behavior change:
+correctly to the live API; the acceptance run a maintainer starts on the PR does, but only for what
+it exercises. So for every in-scope schema or behavior change:
 
 - add or update unit tests for the changed mapping or logic;
 - add or extend the `TestAcc…` case(s) under `ec/acc/` that exercise the changed attribute,
   including a configuration that leaves it **unset**, and an import or second plan-only step that
   must show no diff where applicable. You write these tests but must **never** run them; `make unit`
-  compiles them and the acceptance run on the PR executes them. Each new `TestAcc…` must skip
-  without `TF_ACC` **before** any API call: start it with `requiresAPIConn(t)`, or reuse the existing
-  fixture helpers the neighbouring tests in that file use. If one fails under `make unit`, fix its
+  compiles them and the acceptance run a maintainer starts on the PR executes them. Each new
+  `TestAcc…` must skip without `TF_ACC` **before** any API call: start it with
+  `requiresAPIConn(t)`, or reuse the existing fixture helpers the neighbouring tests in that file
+  use. If one fails under `make unit`, fix its
   skip; never set `TF_ACC` to make it pass.
 
 ## Elastic documentation
@@ -681,7 +691,7 @@ Run **in order**, each to completion. Stop and fix on any failure.
    ```
    If `make install` / `make validate-examples` cannot write to `~/.terraform.d`, run them with a
    writable home **outside the repo checkout** (so it does not leave an untracked dir that fails the
-   clean-tree check at step 10): `mkdir -p /tmp/gh-aw/home && HOME=/tmp/gh-aw/home make install validate-examples`.
+   clean-tree check at step 9): `mkdir -p /tmp/gh-aw/home && HOME=/tmp/gh-aw/home make install validate-examples`.
 1. `make check-label-taxonomy`
 2. `make lint` (already runs `fmt`, `check-license`, `tfproviderlint`, `tfproviderdocs`)
 3. `make build`, then **commit your work** (`git add -A && git commit`). Steps 4–6 diff against that
@@ -693,13 +703,10 @@ Run **in order**, each to completion. Stop and fix on any failure.
 6. `make gen` then `git add --intent-to-add -- ec/internal/gen/serverless && git diff --exit-code -- ec/internal/gen/serverless`
 7. `make unit`
 8. `make install validate-examples`
-9. Only if you changed `.github/scripts/workflows/**` or `scripts/changelogcheck/**`: `make workflow-test`
-10. `git status --porcelain` must be empty before you open the PR.
+9. `git status --porcelain` must be empty before you open the PR.
 
 Do **not** run `make workflow-generate` (it needs the `gh aw` extension from a host outside the agent
-firewall). Do **not** edit `.github/workflows/*.md`, `.github/aw/**`, or
-`.agents/skills/pr-monitoring-loop/scripts/**` — those paths are verified by steps you cannot run in
-this sandbox.
+firewall). Change only the paths listed under **Scope**.
 
 ## Pull request contract
 
@@ -710,9 +717,10 @@ The linked pull request must:
 - include `Closes #${{ needs.pre_activation.outputs.issue_number }}` in the body;
 - follow the repository PR template (Description / Related Issues / Motivation and Context / How Has
   This Been Tested? / Types of Changes / Readiness Checklist). Under **How Has This Been Tested?**
-  list the verification ladder you ran and state plainly that **acceptance tests were not run and run
-  out-of-band on Buildkite**. If you added or changed any `TestAcc…` case, list each one by name so
-  the reviewer can run those first, and say which schema or behavior change each one covers;
+  list the verification ladder you ran and state plainly that **acceptance tests were not run**;
+  they run on Buildkite once a maintainer has reviewed the pull request and asked for the run. If
+  you added or changed any `TestAcc…` case, list each one by name so the reviewer can run those
+  first, and say which schema or behavior change each one covers;
 - stay focused on implementing the triggering issue only.
 
 ## Changelog
