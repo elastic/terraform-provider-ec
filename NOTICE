@@ -1,5 +1,5 @@
 terraform-provider-ec
-Copyright 2022-2026 Elasticsearch B.V.
+Copyright 2022-2027 Elasticsearch B.V.
 
 This product includes software developed at Elasticsearch B.V. and
 third-party software developed by the licenses listed below.
@@ -3904,10 +3904,10 @@ Contents of probable licence file $GOMODCACHE/github.com/oapi-codegen/oapi-codeg
 --------------------------------------------------------------------------------
 
 Dependency : github.com/oapi-codegen/runtime
-Version: v1.11.0
+Version: v1.11.1
 Licence type (autodetected): Apache-2.0
 
-Contents of probable licence file $GOMODCACHE/github.com/oapi-codegen/runtime@v1.11.0/LICENSE:
+Contents of probable licence file $GOMODCACHE/github.com/oapi-codegen/runtime@v1.11.1/LICENSE:
 
                                  Apache License
                            Version 2.0, January 2004
