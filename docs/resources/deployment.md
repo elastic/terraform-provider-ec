@@ -229,12 +229,12 @@ resource "ec_deployment" "ccs" {
 
   elasticsearch = {
     hot = {
-      autoscalign = {}
+      autoscaling = {}
     }
     remote_cluster = [{
       deployment_id = ec_deployment.source_deployment.id
       alias         = ec_deployment.source_deployment.name
-      ref_id        = ec_deployment.source_deployment.elasticsearch.0.ref_id
+      ref_id        = ec_deployment.source_deployment.elasticsearch.ref_id
     }]
   }
 

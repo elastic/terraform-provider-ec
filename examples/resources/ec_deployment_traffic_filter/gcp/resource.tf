@@ -1,5 +1,5 @@
 locals {
-  region = asia-east1
+  region = "asia-east1"
 }
 
 data "ec_stack" "latest" {
